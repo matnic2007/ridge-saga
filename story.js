@@ -1,62 +1,120 @@
-// The opening, and the ending. Every shot is played by the real characters, so it's your own hero you're watching.
+// The films: how it began, how it ended, and the memories you find along the way. Every shot is played by the real characters,
+// so it's your own hero you're watching.
+import * as T from './vendor/three.module.min.js';
 import { Hero } from './hero.js';
 import { Wolf } from './wolf.js';
-import { makeFoe } from './world.js';
-import { ACT, ANIM } from './moves.js';
-import { sfx, pad } from './sound.js';
+import { makeFoe, DECK } from './world.js';
+import { mat } from './scenery.js';
+import { ACT, ANIM, mix } from './moves.js';
+import { sfx } from './sound.js';
+import { score, air } from './score.js';
 
 const lv = n => Object.fromEntries(['chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'glutes'].map(k => [k, n]));
-const CAMP = { fire: 0, rack: 0, banner: 0, house: 1, boat: 0, statue: 0 }, FOUR = ['hask', 'orm', 'vane', 'sigrun'];
-// Each shot: where, who, how the camera drifts (from, to) and the lines, one at a time. set(c) puts people in place, tick(c, t) moves them.
-const OPENING = [
-  { place: 'ridge', lines: ['Nine winters ago, you found her in the snow.', 'The last of her litter. Too weak to howl.'], cam: [{ az: .95, el: .16, dist: 5.4, y: .5, z: -.42 }, { az: .7, el: .1, dist: 4, y: .48, z: -.4 }], pad: 0,
-    set(c) { c.wolf({ pup: 1, scale: .42, act: 'rest' }, .1, .05, 2.7); c.man(1, 0, -.95, .05, ACT.mourn, 5); } },
-  { place: 'night', camp: 1, lines: ['You named her {wolf}.', 'You shared every meal, even when there was only one.'], cam: [{ az: .1, el: .1, dist: 5.6, x: .9, y: .75, z: -.7 }, { az: -.14, el: .08, dist: 4.6, x: .9, y: .7, z: -.7 }], pad: 1,
-    set(c) { c.man(1, .5, -1.5, .75, ACT.sitting, 4); c.wolf({ act: 'sit' }, 1.05, -2.2, .55); } },
-  { place: 'dawn', camp: 1, lines: ['Nine winters, side by side.', 'She slept across your door. Nothing ever got past her.'], cam: [{ az: .6, el: .06, dist: 6, y: .95 }, { az: .25, el: .05, dist: 5, y: .9 }], pad: 2, follow: 1,
-    set(c) { c.man(1, -.42, -6, 0, ANIM.walk, 1.15); c.wolf({ act: 'walk' }, .42, -5.8, 0); }, tick(c, t) { const z = Math.min(1.6, -6 + t * 1.02); c.men[0].group.position.z = z; c.wolves[0].group.position.z = z + .2; c.z = z; } },
-  { place: 'farm0', lines: ['Then the settlers came. They wanted the valley.', 'She was in the way.'], cam: [{ az: .22, el: -.02, dist: 8.2, y: 1.2 }, { az: -.06, el: -.03, dist: 6.2, y: 1.25 }], pad: 3,
+const CAMP = { fire: 2, rack: 0, banner: 0, house: 1, boat: 0, statue: 0 }, FOUR = ['hask', 'orm', 'vane', 'sigrun'], PI = Math.PI;
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, once = (t, at, c, k, f) => { if (t >= at && !c.did[k]) { c.did[k] = 1; f(); } };
+const wood = c => mat('wood', c || '#8a6243');
+const stick = () => { const g = new T.Group(), m = new T.Mesh(new T.CylinderGeometry(.013, .017, .46, 8), wood('#7a5a3c')), b = new T.Mesh(new T.CylinderGeometry(.006, .01, .12, 6), wood('#7a5a3c')); b.position.set(.03, .1, 0); b.rotation.z = -.8; g.add(m, b); g.traverse(o => { o.castShadow = true; }); return g; };
+const fishy = () => { const s = new T.Shape(); s.moveTo(.17, 0); s.quadraticCurveTo(.06, .075, -.09, .018); s.lineTo(-.17, .06); s.lineTo(-.145, 0); s.lineTo(-.17, -.06); s.lineTo(-.09, -.018); s.quadraticCurveTo(.06, -.075, .17, 0); const m = new T.Mesh(new T.ExtrudeGeometry(s, { depth: .02, bevelEnabled: true, bevelSize: .014, bevelThickness: .016, bevelSegments: 3 }).translate(0, 0, -.01), new T.MeshStandardMaterial({ color: '#a9b8bd', metalness: .65, roughness: .28 })); m.castShadow = true; return m; };
+const rod = () => { const g = new T.Group(), m = new T.Mesh(new T.CylinderGeometry(.005, .014, 2.1, 8).translate(0, .85, 0), wood('#9a7446')); m.castShadow = true; g.add(m); return g; };
+const logs = () => { const g = new T.Group(), W = wood('#7d5a3c'), E = mat('stone', '#d0a878'); for (const [x, y] of [[0, .11], [.23, .11], [.46, .11], [.115, .3], [.345, .3], [.23, .49]]) { const l = new T.Mesh(new T.CylinderGeometry(.11, .11, .6, 14).rotateX(PI / 2), [W, E, E]); l.position.set(x, y, 0); l.castShadow = l.receiveShadow = true; g.add(l); } return g; };
+const half = s => { const g = new T.CylinderGeometry(.1, .1, .36, 12, 1, false, s > 0 ? 0 : PI, PI), m = new T.Mesh(g, [wood('#7d5a3c'), mat('stone', '#d8b078'), mat('stone', '#d8b078')]), f = new T.Mesh(new T.PlaneGeometry(.2, .36).rotateY(s > 0 ? -PI / 2 : PI / 2), mat('wood', '#dcb27c')); m.add(f); m.castShadow = true; return m; };
+
+// place, camp: where. cam: how the camera drifts, from and to. blur: how soft the background is. music, air: what you hear. to: 'fade' or 'mix'.
+// set(c) puts everyone in place, tick(c, t) moves them. secs: how long, or 4.2 seconds a line.
+const SHOTS = {
+  found: { place: 'snowfall', music: 'found', air: ['gale'], lines: ['Nine winters ago, you found her in the snow.', 'The last of her litter. Too weak to howl.'], cam: [{ az: .95, el: .13, dist: 5, y: .48, z: -.42 }, { az: .66, el: .07, dist: 2.7, y: .36, z: -.22 }], blur: 1,
+    set(c) { c.wolf({ pup: 1, scale: .42, act: 'sleep' }, .1, .05, 2.7); c.man(1, 0, -.95, .05, ACT.mourn, 5); }, tick(c, t) { const k = ss(4.4, 6.4, t); c.acts[0].f = u => mix(ACT.mourn(u), ACT.reach(u), k); if (t > 5.8) c.wolves[0].to('up', 1.1); once(t, 6, c, 'y', () => sfx.yip()); } },
+  coat: { place: 'snowfall', music: 'found', air: ['gale'], to: 'mix', secs: 4.4, lines: ['You carried her home inside your coat.'], cam: [{ az: .5, el: .05, dist: 4.2, y: 1.12 }, { az: .2, el: .04, dist: 2.9, y: 1.2 }], blur: 1, follow: 1,
+    set(c) { c.man(1, 0, -5, 0, ACT.cradle, 1.35); c.wolf({ pup: 1, scale: .36, act: 'rest' }, 0, -5, 1.4); }, tick(c, t) { const z = -5 + t * .82; c.men[0].group.position.z = z; const p = c.men[0].b.chest.position; c.wolves[0].group.position.set(-.13, p.y + .015, z + p.z + .25); c.z = z; } },
+  named: { place: 'night', camp: 1, music: 'named', air: ['fire', 'crickets'], secs: 7.6, lines: ['You named her {wolf}.', 'You shared every meal, even when there was only one.'], cam: [{ az: .16, el: .1, dist: 4.9, x: .75, y: .62, z: -.9 }, { az: -.12, el: .07, dist: 3.5, x: .72, y: .6, z: -1 }], blur: .9,
+    set(c) { c.man(1, .35, -1.5, .75, ACT.pet, 3.2); c.wolf({ pup: 1, scale: .58, act: 'up', happy: 1 }, .93, -1.2, -1.1); } },
+  wood: { place: 'grove', music: 'days', air: ['leaves', 'birds'], secs: 7.6, lines: ['She helped with the firewood.', 'In her own way.'], cam: [{ az: .62, el: .07, dist: 6, y: .85, x: .1 }, { az: .4, el: .05, dist: 5, y: .72, x: -.1 }], blur: .8, on: 2.6,
+    set(c) { const m = c.man(1, 0, -.62, 0, ACT.split, 2.1, 'axe'); m.group.rotation.y = .12; c.world.stump.visible = true; c.world.stump.position.set(0, .25, 0); c.halves = [1, -1].map(s => c.prop(half(s))); const p = c.prop(logs()); p.position.set(-1.75, 0, -1.5); p.rotation.y = .5; c.stick = stick(); const w = c.wolf({ act: 'trot', scale: .9, happy: 1 }, 3.4, .95, -PI / 2); w.carry(c.stick); },
+    tick(c, t) { const cut = 2.1 * .52, k = t - cut; c.halves.forEach((h, i) => { const s = i ? -1 : 1, q = Math.max(0, k); if (q > 0) { const y = Math.max(.09, .69 + 1.2 * q - 4.9 * q * q); h.position.set(s * (.02 + Math.min(q, .62) * .85), y, .04 + Math.min(q, .62) * .3); h.rotation.set(0, 0, -s * Math.min(1.57, q * 4)); } else h.position.set(0, .69, 0); }); once(t, cut, c, 'c', () => { sfx.chop(); c.world.burst(0, .72, 0, '#e8c68c', 26, 1.8); c.world.shake = .25; });
+      if (t > 1.75) { c.acts[0].f = u => mix(ACT.split(.72), { ...ACT.idle(u), nod: 10, pitch: 6 + 2 * Math.sin(u * 12.56), hl: ACT.hips(u).hl.slice(0, 3).concat('w').map((q, i) => [.02, -.42, .12, 'w'][i]) }, ss(1.9, 2.7, t)); c.acts[0].len = 1.6; } const w = c.wolves[0], x = 3.4 - Math.max(0, t - 1.2) * 1.32; if (x > -.35) w.group.position.x = x; else { w.to('happy', .4); w.group.rotation.y += (-PI * .86 - w.group.rotation.y) * .04; } } },
+  throw: { place: 'meadow', music: 'days', air: ['leaves', 'birds'], secs: 3.7, lines: ['Fetch.'], to: 'mix', cam: [{ az: .5, el: .04, dist: 5.4, y: 1, z: -.4 }, { az: .3, el: .06, dist: 6.2, y: 1.05, z: -1.6 }], blur: .45,
+    set(c) { c.man(1, -.25, 0, PI, ACT.toss, 2.6); c.acts[0].stop = 1; c.wolf({ act: 'bow', happy: 1 }, .75, -.7, .3); c.stick = c.prop(stick()); },
+    tick(c, t) { const m = c.men[0], go = 2.6 * .42, q = t - go, s = c.stick; if (q < 0) { const h = m.hands[1].clone().applyMatrix4(m.group.matrixWorld); s.position.copy(h); s.rotation.set(.6, 0, .5); } else { s.position.set(-.1 + q * 1.1, Math.max(.05, 1.75 + 3.4 * q - 3.4 * q * q), -.5 - q * 5.6); s.rotation.set(q * 9, q * 2, .5); } once(t, go, c, 'w', () => { sfx.whoosh(); sfx.bark(); }); const w = c.wolves[0]; if (q > -.1) { w.to('run', .18); const r = Math.max(0, q + .1); w.group.rotation.y = .3 + (PI - .3 + .12) * ss(0, .42, r); w.group.position.set(.75 + r * .1, 0, -.7 - Math.max(0, r - .2) * 4.4); } } },
+  back: { place: 'meadow', music: 'days', air: ['leaves', 'birds'], secs: 6.4, lines: ['She always brought it back.', 'She never let you have it.'], to: 'cut', cam: [{ az: -.1, el: .03, dist: 4.6, y: .52, z: .4 }, { az: .1, el: .02, dist: 3.9, y: .6, z: .5 }], blur: .8, on: 0,
+    set(c) { c.man(1, -.75, -2.3, .15, ACT.cheer, 1.5); c.stick = stick(); c.wolf({ act: 'run' }, .24, -7.5, -.02).carry(c.stick); },
+    tick(c, t) { const w = c.wolves[0], z = -7.5 + t * 3.9; w.group.position.z = Math.min(.35, z); if (z > .1) w.to('bow', .28); if (t > 2.4) { c.acts[0].f = u => mix(ACT.cheer(u), ACT.play(u), ss(2.4, 3, t)); c.men[0].group.position.z = -2.3 + 1.05 * ss(2.4, 4, t); c.men[0].group.position.x = -.75 + .15 * ss(2.4, 4, t); } once(t, 4.1, c, 'b', () => { sfx.bark(); }); if (t > 4.2) w.group.position.x = .24 + .2 * ss(4.2, 4.6, t); } },
+  lake: { place: 'lake', music: 'days', air: ['water', 'birds'], secs: 8.4, lines: ['You did the fishing.', 'She did the eating.'], to: 'mix', cam: [{ az: .92, el: .12, dist: 5.4, y: .32, z: -17.4, x: .1 }, { az: .56, el: .08, dist: 4.1, y: .3, z: -17.6, x: .12 }], blur: .55,
+    set(c) { const m = c.man(1, -.28, -17.55, PI, ACT.fish, 4); m.group.position.y = DECK; m.hold(rod()); m.weapon.rotation.set(1.15, 0, 0); const w = c.wolf({ act: 'sit', scale: .95 }, .42, -17.35, PI - .1); w.group.position.y = DECK; { const b = c.prop(basket()); b.position.set(-.27, DECK, -17.16); b.rotation.y = .12; } c.fish = c.prop(fishy()); c.fish.visible = false; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3)); c.line = c.prop(new T.Line(g, new T.LineBasicMaterial({ color: '#f4efe0', transparent: true, opacity: .55 }))); c.line.frustumCulled = false; c.bob = c.prop(new T.Mesh(new T.SphereGeometry(.035, 12, 9), new T.MeshStandardMaterial({ color: '#b23a26' }))); },
+    tick(c, t) { const w = c.wolves[0], f = c.fish, q = t - 2.9, tip = new T.Vector3(0, 1.88, 0).applyMatrix4(c.men[0].weapon.matrixWorld), at = new T.Vector3(-.35, -.72 + .012 * Math.sin(t * 2.6), -20.3); c.bob.position.copy(at); const a = c.line.geometry.attributes.position; a.setXYZ(0, tip.x, tip.y, tip.z); a.setXYZ(1, at.x, at.y, at.z); a.needsUpdate = true;
+      if (t > 1.7) w.to('lean', .5); if (q > 0 && t < 4.35) { f.visible = true; f.position.set(.15 + q * .5, Math.max(-1.2, -.8 + 3.1 * q - 2.15 * q * q), -19.7 + q * 1.18); f.rotation.set(0, 1.1, 1.1 - q * 1.6); } once(t, 2.9, c, 's', () => { sfx.splash(); c.world.burst(.15, -.7, -19.7, '#dff2fa', 40, 2.2); }); once(t, 4.3, c, 'n', () => { f.removeFromParent(); f.scale.setScalar(.95); w.carry(f); f.position.set(.02, -.04, .2); f.rotation.set(0, 0, .15); f.visible = true; sfx.equip(); }); if (t > 4.3) { w.to('up', .35); w.group.rotation.y = PI - .1 + 1.15 * ss(4.3, 5, t); } } },
+  snow: { place: 'snowfall', music: 'days', air: ['wind'], secs: 5.4, lines: ['First snow, every year, she was a pup again.'], to: 'mix', cam: [{ az: .3, el: .06, dist: 6.2, y: .75 }, { az: -.05, el: .03, dist: 5, y: .66 }], blur: .7,
+    set(c) { c.man(1, 0, 0, 0, ACT.play, 1.1); c.wolf({ act: 'run', happy: 1 }, 1.2, 0, 0); }, tick(c, t) { const w = c.wolves[0], a = 1.2 - Math.min(t, 3.35) * 1.9, r = 1.15; if (t < 3.35) { w.group.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); w.group.rotation.y = a - PI / 2; if (Math.random() < .5) c.world.burst(Math.sin(a) * r, .06, Math.cos(a) * r, '#ffffff', 3, 1.3); } else { w.to('bow', .22); once(t, 3.4, c, 'b', () => { sfx.bark(); c.world.burst(w.group.position.x, .1, w.group.position.z, '#ffffff', 40, 2.2); }); w.group.rotation.y += (a + PI + .5 - w.group.rotation.y) * .14; } c.men[0].group.rotation.y = a; } },
+  sleep: { place: 'night', camp: 1, music: 'days', air: ['fire', 'crickets'], secs: 5.6, lines: ['She slept with her head on your chest.'], to: 'mix', cam: [{ az: .2, el: .42, dist: 4.4, x: .05, y: .22, z: -1.5 }, { az: -.1, el: .34, dist: 3, x: -.15, y: .25, z: -1.55 }], blur: .9,
+    set(c) { c.man(1, .3, -1.35, PI / 2, ACT.asleep, 5.5); c.wolf({ act: 'sleep', scale: .9 }, .1, -2.1, -.1); } },
+  side: { place: 'dawn', camp: 1, music: 'days', air: ['wind', 'birds'], secs: 7, lines: ['Nine winters.', 'Side by side.'], to: 'mix', cam: [{ az: .34, el: .05, dist: 5.6, y: 1 }, { az: .1, el: .09, dist: 7.2, y: 1.25 }], blur: .35, follow: 1,
+    set(c) { c.man(1, -.42, 1, PI, ANIM.walk, 1.15); c.wolf({ act: 'walk' }, .42, 1, PI); }, tick(c, t) { const z = 1 - t * 1.02; c.men[0].group.position.z = z; c.wolves[0].group.position.z = z - .15; c.z = z; } },
+  settlers: { place: 'farm0', music: 'dread', air: ['wind', 'fire'], secs: 8, lines: ['Then the settlers came. They wanted the valley.', 'She was in the way.'], cam: [{ az: .22, el: -.02, dist: 8.2, y: 1.2 }, { az: -.06, el: -.03, dist: 6, y: 1.25 }], blur: .5,
     set(c) { FOUR.forEach((id, i) => c.foe(id, [-1.02, -.42, .42, 1.12][i], [-.1, -1.5, .3, -.9][i], [.15, .1, 0, -.15][i])); } },
-  { place: 'dusk', camp: 1, lines: ['You were a day away, cutting wood.', 'So {wolf} stood at your door alone.'], cam: [{ az: .5, el: .02, dist: 4.4, y: .55 }, { az: .22, el: .01, dist: 2.5, y: .62, z: .15 }], pad: 4, end: 'hit',
-    set(c) { c.wolf({ act: 'guard' }, 0, -.2, .1); } },
-  { black: 1, lines: ['She didn’t run.'], secs: 3.2 },
-  { place: 'grief', lines: ['You saw the smoke from the far side of the ridge.', 'You ran the whole way.'], cam: [{ az: 2.75, el: .3, dist: 6.4, y: .5, z: -.3 }, { az: 2.45, el: .2, dist: 4.4, y: .45, z: -.3 }], pad: 5,
-    set(c) { c.wolf({ act: 'still' }, .35, .1, 1.45); c.man(1, 0, -.85, .1, ACT.mourn, 5); } },
-  { place: 'farm0', lines: ['You went after them with your bare hands.', 'They laughed. Their captain wears her coat now.'], cam: [{ az: .16, el: .03, dist: 4.6, y: .62, z: .2 }, { az: .02, el: .06, dist: 5.4, y: .95, z: -.2 }], pad: 3,
+  door: { place: 'dusk', camp: 1, music: 'door', air: ['wind'], secs: 7.4, lines: ['You were a day away, cutting wood.', 'So {wolf} stood at your door alone.'], cam: [{ az: .62, el: .04, dist: 4.4, y: .55 }, { az: .16, el: .01, dist: 2.1, y: .68, z: .2 }], blur: .8, on: 0, end: 'hit',
+    set(c) { c.wolf({ act: 'guard' }, 0, -.2, .1); }, tick(c, t) { if (t > 3.8) c.world.shake = Math.max(c.world.shake, .05); } },
+  black: { black: 1, music: 'hush', lines: ['She didn’t run.'], secs: 3.6 },
+  run: { place: 'dusk', camp: 1, music: 'hush', air: ['gale'], secs: 3.6, lines: ['You saw the smoke, and you ran.'], cam: [{ az: .3, el: .12, dist: 4.4, y: 1.15 }, { az: -.12, el: .08, dist: 3.2, y: 1.25 }], blur: 1, follow: 1, shaky: 1,
+    set(c) { c.man(1, 0, -6.4, 0, ACT.sprint, .62); sfx.heart(); }, tick(c, t) { const z = -6.4 + t * 2.7; c.men[0].group.position.z = z; c.z = z; for (const k of [.9, 1.8, 2.7]) once(t, k, c, k, () => sfx.heart()); } },
+  grief: { place: 'grief', music: 'loss', air: ['wind'], secs: 9, lines: ['She was still at your door.', 'She had waited for you.'], cam: [{ az: 2.75, el: .3, dist: 6.4, y: .5, z: -.3 }, { az: 2.4, el: .15, dist: 3.5, y: .42, z: -.3 }], blur: .9,
+    set(c) { c.wolf({ act: 'still' }, .35, .1, 1.45); c.man(1, 0, -.85, .1, ACT.mourn, 5); }, tick(c, t) { const k = ss(3.6, 6, t); c.acts[0].f = u => mix(ACT.mourn(u), { ...ACT.reach(u), pitch: 48, nod: 34 }, k); } },
+  cairn: { place: 'snowfall', camp: 2, out: 1, music: 'memory', air: ['wind'], secs: 7.6, lines: ['You buried her where she could see the water.', 'Some days you still hear her at the door.'], cam: [{ az: .7, el: .16, dist: 6.4, x: .3, y: .7, z: -3.4 }, { az: .42, el: .09, dist: 4.6, x: .35, y: .62, z: -3.4 }], blur: .8, look: { bloom: .3, vig: .6, sat: .85 }, set(c) { c.man(1, -.35, -3.35, 2.1, ACT.mourn, 5); } },
+  beaten: { place: 'farm0', music: 'dread', air: ['wind', 'fire'], secs: 7.6, lines: ['You went after them with your bare hands.', 'They laughed. Their captain wears her coat now.'], cam: [{ az: .16, el: .03, dist: 4.6, y: .62, z: .2 }, { az: .02, el: .06, dist: 5.2, y: .95, z: -.2 }], blur: .8,
     set(c) { c.man(1, -.2, .5, 2.95, ACT.fallen, 4); c.foe('vane', .35, -1.5, -.1); } },
-  { place: 'night', camp: 2, lines: ['That was a year ago. You stopped eating. You stopped sleeping.', 'Now you can barely lift an axe.'], cam: [{ az: .5, el: .08, dist: 5.4, x: .3, y: .9, z: -2.7 }, { az: .3, el: .05, dist: 3.4, x: .25, y: 1.02, z: -2.7 }], pad: 5,
-    set(c) { c.man(0, .1, -2.7, .35, ACT.weak, 5); } },
-  { place: 'night', camp: 2, lines: ['Four of them did this. You know every name.', 'You can’t beat them. Not like this.', 'So get up.'], cam: [{ az: 3.0, el: .14, dist: 5, x: .5, y: .8, z: -3 }, { az: 3.35, el: -.02, dist: 4.4, x: .4, y: 1.25, z: -3 }], pad: 6, last: 1,
-    set(c) { c.man(0, .2, -2.7, 2.8, ACT.mourn, 5); setTimeout(() => sfx.howl(), 900); }, line(c, i) { if (i === 2) { c.acts[0].f = ACT.guard; c.acts[0].len = 2.4; sfx.kill(); } } },
-];
-const ENDING = [
-  { place: 'settle', lines: ['The gate is open. No one is left to close it.', 'You take back what was hers.'], cam: [{ az: .4, el: .05, dist: 6.2, y: 1.2 }, { az: .1, el: .02, dist: 4.4, y: 1.35 }], pad: 3, set(c) { c.man(2, 0, 0, .1, ACT.idle, 4); for (const [x, z, k] of [[-3.4, -6, 1.5], [3.2, -5.4, 1.7], [-1.6, -8.8, 1.9], [1.9, -9.2, 2]]) c.world.fire(x, z, k); } },
-  { place: 'dawn', camp: 2, out: 1, lines: ['You lay it over the stones and sit with her until morning.', 'It’s quiet. For once, that’s all it is.'], cam: [{ az: .5, el: .12, dist: 6.2, x: .25, y: .7, z: -3.2 }, { az: .2, el: .08, dist: 5, x: .22, y: .65, z: -3.3 }], pad: 1, set(c) { c.man(2, -.35, -3.2, .5, ACT.sitting, 5); } },
-  { place: 'day', camp: 2, out: 1, lines: ['In spring, something small and grey is asleep on the stones.', 'You put out your hand.'], cam: [{ az: .9, el: .14, dist: 5, x: .3, y: .5, z: -2.85 }, { az: .7, el: .09, dist: 3.7, x: .3, y: .48, z: -2.85 }], pad: 2, set(c) { c.wolf({ pup: 1, scale: .42, act: 'rest' }, .45, -2.5, 3.4); c.man(2, .3, -3.55 + .1, .1, ACT.mourn, 5); } },
-  { black: 1, lines: ['The settlers are gone.', 'But their fires woke something older on the ridge.'], secs: 7, last: 1 },
-];
-export const REELS = { opening: OPENING, ending: ENDING };
+  weak: { place: 'night', camp: 2, music: 'cold', air: ['wind', 'fire'], secs: 8, lines: ['That was a year ago. You stopped eating. You stopped sleeping.', 'Now you can barely lift an axe.'], cam: [{ az: .5, el: .08, dist: 5.4, x: .3, y: .9, z: -2.7 }, { az: .3, el: .05, dist: 3.2, x: .2, y: 1.06, z: -2.7 }], blur: .9, set(c) { c.man(0, .1, -2.7, .35, ACT.weak, 5); } },
+  up: { place: 'night', camp: 2, music: 'cold', air: ['wind', 'fire'], secs: 11, lines: ['Four of them did this. You know every name.', 'You can’t beat them. Not like this.', 'So get up.'], cam: [{ az: 3.0, el: .14, dist: 5, x: .5, y: .8, z: -3 }, { az: 3.35, el: -.02, dist: 4.2, x: .4, y: 1.25, z: -3 }], blur: .5, last: 1,
+    set(c) { c.man(0, .2, -2.7, 2.8, ACT.mourn, 5); setTimeout(() => c.live() && sfx.howl(), 900); }, line(c, i) { if (i === 2) { c.acts[0].f = ACT.guard; c.acts[0].len = 2.4; sfx.kill(); score('rise'); } } },
+  gate: { place: 'settle', music: 'cold', air: ['wind', 'fire'], lines: ['The gate is open. No one is left to close it.', 'You take back what was hers.'], cam: [{ az: .4, el: .05, dist: 6.2, y: 1.2 }, { az: .1, el: .02, dist: 4.4, y: 1.35 }], blur: .5, set(c) { c.man(2, 0, 0, .1, ACT.idle, 4); for (const [x, z, k] of [[-3.4, -6, 1.5], [3.2, -5.4, 1.7], [-1.6, -8.8, 1.9], [1.9, -9.2, 2]]) c.world.fire(x, z, k); } },
+  rest: { place: 'dawn', camp: 2, out: 1, music: 'memory', air: ['wind', 'birds'], lines: ['You lay it over the stones and sit with her until morning.', 'It’s quiet. For once, that’s all it is.'], cam: [{ az: .5, el: .12, dist: 6.2, x: .25, y: .7, z: -3.2 }, { az: .2, el: .08, dist: 4.6, x: .22, y: .6, z: -3.3 }], blur: .7, set(c) { c.man(2, -.35, -3.2, .5, ACT.sitting, 5); } },
+  spring: { place: 'day', camp: 2, out: 1, music: 'home', air: ['birds', 'leaves'], secs: 11, lines: ['In spring, something small and grey is asleep on the stones.', 'You put out your hand.'], cam: [{ az: .9, el: .14, dist: 5, x: .3, y: .5, z: -2.85 }, { az: .62, el: .08, dist: 2.9, x: .32, y: .42, z: -2.75 }], blur: 1, set(c) { c.wolf({ pup: 1, scale: .42, act: 'sleep' }, .42, -2.45, 3.1); c.man(2, .3, -3.45, .1, ACT.mourn, 5); }, tick(c, t) { const k = ss(5.4, 7.4, t); c.acts[0].f = u => mix(ACT.mourn(u), ACT.reach(u), k); if (t > 7.2) c.wolves[0].to('up', 1); once(t, 7.5, c, 'y', () => sfx.yip()); } },
+  older: { black: 1, lines: ['The settlers are gone.', 'But their fires woke something older on the ridge.'], secs: 7, last: 1 },
+};
+// A second or so of an earlier moment, washed out, the way it comes back to you
+const AT = new T.Vector3();
+// A wicker basket for the catch
+const basket = () => { const g = new T.Group(), m = mat('thatch', '#a97f45'), cyl = (a, b, h, y) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 28), m); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); }; cyl(.27, .22, .3, .15); cyl(.285, .285, .035, .3); cyl(.25, .28, .05, .34); g.scale.set(1.05, 1, .68); return g; };
+const flash = (k, from, cam) => ({ ...SHOTS[k], lines: [''], secs: 1.7, from, look: { sat: .35, bloom: .95, vig: .7 }, music: 'memory', air: ['wind'], to: 'white', cam, name: k + ' again' });
+const FLASH = [flash('named', 0, [{ az: -.1, el: .06, dist: 2.7, x: .9, y: .5, z: -1.2 }, { az: -.16, el: .06, dist: 2.4, x: .9, y: .5, z: -1.2 }]), flash('back', 2.2, [{ az: .1, el: .02, dist: 2.6, y: .55, x: .4, z: .5 }, { az: .16, el: .02, dist: 2.3, y: .55, x: .4, z: .5 }]), flash('sleep', 0, [{ az: .16, el: .2, dist: 2.7, x: -.15, y: .3, z: -1.5 }, { az: .1, el: .2, dist: 2.4, x: -.15, y: .3, z: -1.5 }])];
+for (const [k, v] of Object.entries(SHOTS)) v.name = k; const pick = s => s.split(' ').map(k => SHOTS[k]);
+const memory = (k, lines, secs, music = 'named') => [{ ...SHOTS[k], lines, secs, music, last: 1 }];
+export const REELS = {
+  opening: [...pick('found coat named wood throw back lake snow sleep side settlers door black run grief'), ...FLASH, ...pick('cairn beaten weak up')],
+  ending: pick('gate rest spring older'),
+  coat: memory('coat', ['She was so small you forgot she was there.', 'Then she bit you.'], 6), wood: memory('wood', ['Every axe you owned had her teeth in the handle.', 'You never bought a new one.'], 8.5), fetch: [{ ...SHOTS.throw, lines: ['It had to be this stick. No other stick.'], music: 'named' }, { ...SHOTS.back, lines: ['Nine years.', 'The same stick.'], music: 'named', to: 'cut', last: 1 }],
+  lake: memory('lake', ['You told her everything out here.', 'She never told a soul.'], 9), snow: memory('snow', ['You could hear that bell from the other side of the valley.', 'You always knew she was on her way.'], 7), sleep: memory('sleep', ['The nights you couldn’t sleep, she knew.', 'She’d put her whole weight on you until you did.'], 9, 'sleep'),
+};
 
 export class Story {
   // look: options for the player's own hero. done() runs when it's over.
-  constructor(world, reel, look, wolf, done) { Object.assign(this, { world, reel: REELS[reel], look, wolf, done, n: -1, men: [], acts: [], wolves: [], foes: [] }); this.next(); }
+  constructor(world, reel, look, wolf, done) { Object.assign(this, { world, name: reel, reel: REELS[reel], look, wolf, done, n: -1, men: [], acts: [], wolves: [], foes: [], props: [] }); this.next(); }
   text() { return this.shot.lines[this.i].replaceAll('{wolf}', this.wolf); }
-  man(strong, x, z, ry, f, len) { const m = [0, .34, null][strong], o = m == null ? this.look(null) : this.look(lv(m)); if (f !== ACT.guard && strong === 1 || [ACT.sitting, ACT.mourn].includes(f) && strong === 2) o.wear = { ...o.wear, weapon: '' }; const h = new Hero(o); h.group.position.set(x, 0, z); h.group.rotation.y = ry; this.world.scene.add(h.group); this.men.push(h); this.acts.push({ f, len, t: 0 }); return h; }
+  man(strong, x, z, ry, f, len, tool = '') { const m = [0, .34, null][strong], o = m == null ? this.look(null) : this.look(lv(m)); if (f !== ACT.guard && strong === 1 || [ACT.sitting, ACT.mourn].includes(f) && strong === 2) o.wear = { ...o.wear, weapon: tool }; const h = new Hero(o); h.group.position.set(x, 0, z); h.group.rotation.y = ry; this.world.scene.add(h.group); this.men.push(h); this.acts.push({ f, len, t: 0 }); return h; }
   wolfAt(w, x, z, ry) { w.group.position.set(x, 0, z); w.group.rotation.y = ry; this.world.scene.add(w.group); this.wolves.push(w); return w; }
   foe(id, x, z, ry) { const h = makeFoe(id); h.group.position.set(x, 0, z); h.group.rotation.y = ry; this.world.scene.add(h.group); this.foes.push(h); return h; }
-  clear() { for (const o of [...this.men, ...this.wolves, ...this.foes]) o.free(); this.men = []; this.acts = []; this.wolves = []; this.foes = []; }
+  prop(o) { this.world.scene.add(o); this.props.push(o); return o; }
+  clear() { for (const o of [...this.men, ...this.wolves, ...this.foes]) o.free(); for (const p of this.props) { p.removeFromParent(); p.traverse(o => { o.geometry?.dispose(); [o.material].flat().forEach(m => m?.dispose?.()); }); } this.men = []; this.acts = []; this.wolves = []; this.foes = []; this.props = []; if (this.world.stump) this.world.stump.visible = false; }
   next() {   // the next line, or the next shot
-    if (this.shot && this.i + 1 < this.shot.lines.length) { this.i++; this.lt = 0; this.shot.line?.(this, this.i); this.onLine?.(); return; }
-    if (this.shot?.end) sfx.crit(); if (this.n + 1 >= this.reel.length) { this.over = true; this.onLine?.(); return; }
-    this.n++; this.shot = this.reel[this.n]; this.i = 0; this.t = 0; this.lt = 0; this.z = null; this.dark = 1; this.clear();
-    const S = this.shot; if (!S.black) { this.world.setPlace(S.place === 'farm0' ? 'dusk' : S.place, S.camp ? { ...CAMP, before: S.camp === 1, out: S.out } : undefined); const make = { man: (...a) => this.man(...a), foe: (...a) => this.foe(...a), wolf: (o, ...a) => this.wolfAt(new Wolf(o), ...a), world: this.world }; for (const k of ['men', 'wolves', 'acts']) Object.defineProperty(make, k, { get: () => this[k] }); Object.defineProperty(make, 'z', { set: v => { this.z = v; } }); this.c = make; S.set(make); }
-    if (S.pad != null) pad(S.pad); this.long = (S.secs || S.lines.length * 4.4); this.onLine?.();
+    if (this.shot && this.i + 1 < this.shot.lines.length) { this.i++; this.lt = 0; this.shot.line?.(this.c || this, this.i); this.onLine?.(); return; }
+    if (this.shot?.end) sfx.crit(); if (this.n + 1 >= this.reel.length) { this.over = true; this.onLine?.(); return; } this.go(this.n + 1);
+  }
+  go(n) {
+    this.n = n; const S = this.shot = this.reel[n]; this.cutTo(S); this.i = 0; this.t = 0; this.lt = 0; this.z = null; this.dark = ['mix', 'cut', 'white'].includes(S.to) ? 0 : 1; this.clear(); this.world.shake = 0; this.world.sparks.life.fill(0); this.world.sparks.a.fill(-99); score(S.music || ''); air(S.air);
+    if (!S.black) {
+      this.world.setPlace(S.place === 'farm0' ? 'dusk' : S.place, S.camp ? { ...CAMP, before: S.camp === 1, out: S.out } : undefined); const me = n, make = { did: {}, man: (...a) => this.man(...a), foe: (...a) => this.foe(...a), wolf: (o, ...a) => this.wolfAt(new Wolf(o), ...a), prop: o => this.prop(o), world: this.world, live: () => !this.over && !this.gone && this.n === me }; for (const k of ['men', 'wolves', 'acts']) Object.defineProperty(make, k, { get: () => this[k] }); Object.defineProperty(make, 'z', { set: v => { this.z = v; } }); this.c = make; S.set(make);
+      this.base = { ...this.world.look }; this.move(0); if (S.from) for (let k = 0; k < S.from * 20; k++) this.move(.05);
+    }
+    this.long = S.secs || S.lines.length * 4.6; this.onLine?.();
+  }
+  cutTo(S) {   // the last picture melts into the new one
+    if (!['mix', 'white'].includes(S.to) || !this.world.lens || this.n < 1) return; const src = this.world.r.domElement; this.world.render(0); const c = document.createElement('canvas'), k = Math.min(1, 900 / src.height); c.width = src.width * k; c.height = src.height * k; c.className = 'ghost ' + S.to; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); document.querySelector('#fx')?.append(c); setTimeout(() => c.remove(), 1200);
   }
   tick(dt) {
-    if (this.over) return; const S = this.shot; this.t += dt; this.lt += dt; const each = S.secs ? S.secs / S.lines.length : 4.4; if (this.lt > each && !(S.last && this.i === S.lines.length - 1 && this.reel === OPENING)) { this.next(); if (this.over) return; }
-    const k = Math.min(1, this.t / (this.long + 1)), left = this.i === this.shot.lines.length - 1 ? each - this.lt : 9; this.dark = this.shot.black ? 1 : Math.max(0, 1 - this.t * 1.7, this.shot.last ? 0 : 1 - left * 2.2);
-    if (this.shot.black) return; const [a, b] = this.shot.cam, v = {}; for (const q of ['az', 'el', 'dist', 'y', 'x', 'z']) v[q] = (a[q] || 0) + ((b[q] || 0) - (a[q] || 0)) * k; this.shot.tick?.(this.c, this.t); if (this.shot.follow && this.z != null) v.z = this.z; if (innerWidth > innerHeight) v.dist *= .95; Object.assign(this.world.view, v); Object.assign(this.world.goal, v);
-    this.men.forEach((h, i) => { const q = this.acts[i]; q.t += dt / q.len; h.pose(q.f(q.t % 1), dt); }); for (const w of this.wolves) w.tick(dt); this.foes.forEach((h, i) => h.pose(ACT.guard((this.t / 2.6 + i * .27) % 1), dt));
+    if (this.over) return; const S = this.shot; this.lt += dt; const each = (S.secs || S.lines.length * 4.6) / S.lines.length; if (this.lt > each && !(S.last && this.i === S.lines.length - 1 && this.name !== 'ending')) { this.next(); if (this.over) return; }
+    const s = this.shot, nx = this.reel[this.n + 1], left = this.i === s.lines.length - 1 ? each - this.lt : 9, soft = ['mix', 'cut', 'white'].includes(nx?.to); this.dark = s.black ? 1 : Math.max(['mix', 'cut', 'white'].includes(s.to) ? 0 : 1 - this.t * 1.5, s.last || soft ? 0 : 1 - left * 1.9); if (!s.black) this.move(dt); else this.t += dt;
   }
-  close() { this.clear(); pad(-1); }
+  move(dt) {
+    const S = this.shot, W = this.world; this.t += dt; const k = ss(-.25, 1.12, this.t / ((S.secs || S.lines.length * 4.6) + (S.from || 0))) , [a, b] = S.cam, v = {}; for (const q of ['az', 'el', 'dist', 'y', 'x', 'z']) v[q] = (a[q] || 0) + ((b[q] || 0) - (a[q] || 0)) * k;
+    this.men.forEach((h, i) => { const q = this.acts[i]; q.t += dt / q.len; h.pose(q.f(q.stop ? Math.min(1, q.t) : q.t % 1), dt); h.group.updateMatrixWorld(true); }); for (const w of this.wolves) w.tick(dt); this.foes.forEach((h, i) => h.pose(ACT.guard((this.t / 2.6 + i * .27) % 1), dt)); S.tick?.(this.c, this.t);
+    if (S.follow && this.z != null) v.z = this.z; { const w = S.on != null && this.t >= S.on && this.wolves[0], d = w ? Math.max(.8, w.b.head.getWorldPosition(AT).distanceTo(W.cam.position)) : v.dist; this.f = this.f && this.t > .15 ? this.f + (d - this.f) * Math.min(1, dt * 7) : d; W.focus = this.f; } const h = S.shaky ? .03 : .007; v.az += Math.sin(this.t * 1.1) * h * .6; v.y += Math.sin(this.t * 1.7 + 1) * h; v.x += Math.sin(this.t * (S.shaky ? 9 : .9)) * h; if (innerWidth > innerHeight) v.dist *= .95; Object.assign(W.view, v); Object.assign(W.goal, v); if (this.base) Object.assign(W.look, this.base, { blur: (S.blur || 0) * 1.5, rays: .9, bloom: .7, vig: .5, grain: .03, ...S.look });
+  }
+  close() { this.gone = true; this.world.focus = 0; this.clear(); score(''); air(); if (this.base) Object.assign(this.world.look, this.base); }
 }

@@ -93,7 +93,7 @@ export const fresh = now => ({
   v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
   worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 7, legs: 5, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), coins: 0, perks: [], camp: zero(CAMP),
   kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
-  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
+  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, job: null, craft: { drill: 0, work: 0, search: 0 }, keeps: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
 });
 
 // Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
@@ -112,6 +112,7 @@ export function clean(raw, now) {
   for (const k of Object.keys(GROUPS)) if (Number.isFinite(raw.trained?.[k])) s.trained[k] = raw.trained[k];
   const q = raw.quests; if (q && Number.isInteger(q.day)) { s.quests = { day: q.day, ids: list(q.ids, k => has(QUESTS, k), 3), at: {}, paid: list(q.paid, k => has(QUESTS, k)) }; for (const k of s.quests.ids) s.quests.at[k] = num(q.at?.[k], 0, 999, 0); }
   s.week = { id: int(raw.week?.id, -1, 1e6, -1), paid: !!raw.week?.paid }; s.bought = list(raw.bought, x => typeof x === 'string' && x.length < 40, 20); s.notes = text(raw.notes, 8000); for (const k of ['sound', 'music', 'voice', 'buzz']) s.set[k] = raw.set?.[k] !== false; s.set.pace = num(raw.set?.pace, .7, 1.4, 1); s.set.rest = int(raw.set?.rest, 15, 90, 35);
+  if (has(JOBS, raw.job?.id) && Number.isFinite(raw.job.from) && raw.job.from <= now) s.job = { id: raw.job.id, from: raw.job.from, boost: num(raw.job.boost, 0, 99, 0), at: num(raw.job.at, 0, now, raw.job.from) }; for (const k of Object.keys(JOBS)) s.craft[k] = num(raw.craft?.[k], 0, 1e5, 0); s.keeps = list(raw.keeps, k => has(KEEPS, k));
   if (Number.isFinite(raw.walk?.from) && raw.walk.from <= now) s.walk = { from: raw.walk.from, goal: int(raw.walk.goal, 5, 90, 20), dist: num(raw.walk.dist, 0, 1e5, 0) }; if (Number.isInteger(raw.hurt?.day)) s.hurt = { day: raw.hurt.day, ids: list(raw.hurt.ids, k => has(MOVES, k)) }; s.seen = Number.isInteger(raw.seen) ? raw.seen : null; s.owed = int(raw.owed, 0, 3, 0);
   return s;
 }
@@ -227,7 +228,7 @@ export const chargeOf = pat => Object.keys(CHARGES).find(k => CHARGES[k][2].incl
 export const sharpen = (c, v) => { c.edge = Math.min(.35, c.edge + v); };
 export function charge(c, pat) { const k = chargeOf(pat); if (c[k] < 3) c[k]++; else sharpen(c, .04); return k; }
 function readyOk(x) { if (!x || typeof x !== 'object') return null; const o = noCharges(); for (const k of Object.keys(CHARGES)) o[k] = Number.isInteger(x[k]) ? Math.min(3, Math.max(0, x[k])) : 0; o.edge = Number.isFinite(x.edge) ? Math.min(.35, Math.max(0, x.edge)) : 0; o.boss = !!x.boss; return o; }
-export const health = s => 100 + Math.min(40, (muscle(s.mus.stamina).l - 1) * 3);   // walks make you harder to beat
+export const health = s => 100 + Math.min(40, (muscle(s.mus.stamina).l - 1) * 3) + s.keeps.length * 2;   // walks make you harder to beat
 // They attack in combos: parry (tap) or dodge (swipe) each blow. Then you get an opening, and every ring you hit is a strike.
 // Power decides how hard blows land, how fast they come and how forgiving the timing is. Skill does the rest.
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -262,9 +263,38 @@ export function attack(D, kind, q) {   // a miss ends the opening
 export const RISE = 3; export function rise(D, q) { D.risen = true; if (q < 2) return false; D.up = (D.up || 0) + 1; if (D.up >= RISE) D.me = D.meMax * .35; return true; }
 // Losing costs the win, never the workout. After training, the enemy keeps most of its wounds for next time. A free try leaves no mark.
 export function lose(s, D) { if (!D.free) s.wounds[D.foe.id] = Math.min(D.max * .6, D.max - D.hp); }
+// ---------- While you're away ----------
+// Your hero keeps busy when the game is closed. One job at a time, until it's full. Moving in real life makes all of it faster.
+// What's been brought in is yours for good. What's left lying outside too long, the ravens get to: never more than half.
+export const JOBS = {
+  drill: ['Practise', 'Swings the axe until their arms shake.', 'Muscle XP', 'Practising'], work: ['Chop wood', 'Splits logs and sells them to passing boats.', 'Coins', 'Chopping wood'], search: ['Search the woods', 'Looks for anything of hers that’s still out there.', 'Coins and a chance of a memory', 'Searching the woods'],
+};
+export const KEEPS = {
+  coat: ['A torn coat lining', 'It still smells like her.', 'coat'], stick: ['A chewed stick', 'You’d know those teeth anywhere.', 'fetch'], handle: ['A gnawed axe handle', 'You were so angry. You’d give anything to be that angry again.', 'wood'], hook: ['A bone fish hook', 'She used to watch it go into the water.', 'lake'], bell: ['A small bell', 'You tied it on her the first winter, so you’d never lose her.', 'snow'], blanket: ['A scrap of blanket', 'Yours on one side. Hers on the other.', 'sleep'],
+};
+const HR = 36e5, RAVENS = 12, craftNeed = l => 6 + l * 6;   // hours before the ravens come; hours of work from level l to l+1
+export const craft = (s, id) => { let h = s.craft[id], l = 1; while (l < 10 && h >= craftNeed(l)) { h -= craftNeed(l); l++; } return { l, f: l < 10 ? h / craftNeed(l) : 1, left: l < 10 ? craftNeed(l) - h : 0 }; };
+export const shiftHours = s => 8 + s.camp.fire * 2;
+// The fire in them: 0 to 3, one for each of the last 3 days (today included) with real movement in it. It cools when you stop, and one workout lights it again.
+export const heat = (s, d) => s.days.filter(e => e.d > d - 3 && e.d <= d && active(e)).length, heatK = h => 1 + h / 3;
+export const jobRate = (s, id, d) => ({ drill: 1.8, work: 5, search: 2 })[id] * (1 + (craft(s, id).l - 1) * .06) * heatK(heat(s, d));   // an hour's worth
+export function jobNow(s, now) {
+  if (!s.job) return null; const j = s.job, cap = shiftHours(s), h = Math.min(cap, Math.max(0, (now - j.from) / HR) + j.boost), full = h >= cap - 1e-6, fullAt = Math.max(j.from + (cap - j.boost) * HR, j.at), ravens = fullAt + RAVENS * HR, over = Math.max(0, (now - ravens) / HR), keep = Math.max(.5, 1 - over / 48), rate = jobRate(s, j.id, dayOf(now));
+  return { id: j.id, h, cap, f: h / cap, full, left: Math.max(0, cap - h), ravens: full ? Math.max(0, (ravens - now) / HR) : null, lost: 1 - keep, amount: h * rate * keep, whole: h * rate, rate };
+}
+export function startJob(s, id, now) { if (!JOBS[id] || s.job) return false; s.job = { id, from: now, boost: 0, at: now }; return true; }
+// Real sets and walks push the job along: 20 minutes a set, 5 for every minute walked.
+export function hurry(s, hours, now) { const j = s.job; if (!j) return 0; const q = jobNow(s, now); if (q.full) return 0; const add = Math.min(q.left, hours); j.boost += add; j.at = now; return add; }
+export function bringIn(s, now, r = Math.random) {   // empties the job, says what came of it
+  const q = jobNow(s, now); if (!q || q.h < .05) { s.job = null; return null; } const id = q.id, l0 = craft(s, id).l, out = { id, h: q.h, lost: Math.round((q.whole - q.amount)), coins: 0, xp: 0, ups: [], hero: 0, item: null, keep: null }; s.job = null;
+  if (id === 'drill') { const n = q.amount, ks = Object.keys(GROUPS), g = gain(s, Object.fromEntries(ks.map(k => [k, n / 7]))); Object.assign(out, { xp: n, ups: g.ups, hero: g.hero }); }
+  else { out.coins = Math.round(q.amount); s.coins += out.coins; }
+  if (id === 'search') { const left = Object.keys(KEEPS).filter(k => !s.keeps.includes(k)), p = q.f * (s.keeps.length ? .34 : 1.2); if (left.length && r() < p) { out.keep = left[Math.floor(r() * left.length)]; s.keeps.push(out.keep); } else if (r() < q.f * .12) { const pool = Object.keys(ITEMS).filter(k => ITEMS[k].r <= 1 && !s.items.includes(k)); if (pool.length) { out.item = pool[Math.floor(r() * pool.length)]; s.items.push(out.item); } } }
+  s.craft[id] += q.h; const l1 = craft(s, id).l; out.level = l1 > l0 ? l1 : 0; return out;
+}
 // ---------- Walks ----------
 export const walkEvery = s => perk(s, 'path') ? 3 : 4;
 export function walkEnd(s, min, d, now) {
-  min = Math.max(0, Math.min(90, min)); const e = today(s, d), room = Math.max(0, 90 - e.walk), m = Math.min(min, room), finds = Math.floor(m / walkEvery(s)), g = gain(s, { stamina: m * 4, legs: m * .8 }); e.walk += m; const coins = Math.round(m * 2 + finds * 8); s.coins += coins; quest(s, 'walk', m, d); return { min: m, finds, coins, ...g, chest: m >= 15 };
+  min = Math.max(0, Math.min(90, min)); const e = today(s, d), room = Math.max(0, 90 - e.walk), m = Math.min(min, room), finds = Math.floor(m / walkEvery(s)), g = gain(s, { stamina: m * 4, legs: m * .8 }); e.walk += m; const coins = Math.round(m * 2 + finds * 8); s.coins += coins; quest(s, 'walk', m, d); hurry(s, m / 12, now); return { min: m, finds, coins, ...g, chest: m >= 15 };
 }
 export const LORE = ['A cairn with your family’s mark on it.', 'Wolf tracks, a day old. They turned back.', 'An old woman nods at you like she knows you.', 'Three ravens. One of them follows.', 'A sword hilt in the stream, rusted through.', 'Smoke on the far shore, where no one lives.', 'Someone has been repairing this path. No one knows who.', 'A carved face in a tree, smiling.', 'The wind drops. For a moment, everything is quiet.', 'A child’s wooden horse, left on a stone.', 'You can see your fire from here, very small.', 'Runes on a boulder: KEEP GOING.', 'A stranger raises a hand from the other hill.', 'The ground is warm here. Strange.', 'You remember a song and can’t place it.'];

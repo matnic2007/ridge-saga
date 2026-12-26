@@ -1,6 +1,7 @@
 // One character: body, face, hair, gear, and a skeleton that is posed by saying where hands and feet go.
 import * as T from './vendor/three.module.min.js';
 import { carve, noise } from './body.js';
+import { flame } from './scenery.js';
 import { BONES, GROUPS, HERO, TEX, shape, skin, fitted, clothe, headFrame, patch, scalp } from './people.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
@@ -135,7 +136,7 @@ export const WEAPONS = {
   sword: c => { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(.016, .016, .15, 8), wood('#40291a'))); g.add(mesh(new T.SphereGeometry(.026, 10, 8), steel('#e2ae3f'), 0, -.09)); g.add(mesh(new T.BoxGeometry(.17, .026, .034), steel('#e2ae3f'), 0, .085)); g.add(mesh(plate([[-.03, .1], [.03, .1], [.024, .74], [0, .82], [-.024, .74]], .007), steel(c))); return g; },
   hammer: c => { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(.018, .022, .8, 8), wood('#40291a'), 0, .22)); g.add(mesh(new T.BoxGeometry(.27, .14, .14, 2, 1, 1), steel(c), 0, .58)); for (const s of [-1, 1]) g.add(mesh(new T.BoxGeometry(.03, .17, .17), steel('#e2ae3f'), s * .1, .58)); return g; },
   frost: c => { const g = new T.Group(), ice = new T.MeshStandardMaterial({ color: '#bfeeff', emissive: '#2fa6d8', emissiveIntensity: .7, roughness: .15 }); g.add(mesh(new T.CylinderGeometry(.018, .02, .95, 8), wood('#2b3440'), 0, .26)); g.add(mesh(plate([[0, .56], [.04, .56], [.14, .68, .2, .76], [.32, .54, .16, .3], [.06, .46, .04, .5], [0, .5]], .02), ice, 0, .02)); g.add(mesh(new T.ConeGeometry(.03, .2, 5).rotateZ(Math.PI / 2), ice, -.1, .55)); return g; },
-  torch: () => { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(.017, .021, .62, 8), wood('#4a3222'), 0, .16)); g.add(mesh(new T.CylinderGeometry(.036, .024, .1, 9), wood('#1d1512'), 0, .48)); const f = [['#ff5a1e', .06, .27], ['#ff9a2e', .043, .2], ['#ffe08a', .026, .13]].map(([c, r, h]) => { const m = new T.Mesh(new T.ConeGeometry(r, h, 8).translate(0, h / 2, 0), new T.MeshBasicMaterial({ color: c })); m.position.y = .5; g.add(m); return m; }); f[0].onBeforeRender = () => { const t = performance.now() / 90; f.forEach((m, i) => { m.scale.set(1 + .16 * Math.sin(t + i), 1 + .28 * Math.sin(t * .8 + i * 2), 1); }); }; const l = new T.PointLight('#ff8a3c', 3.2, 5, 1.8); l.position.y = .65; g.add(l); return g; },
+  torch: () => { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(.017, .021, .62, 8), wood('#4a3222'), 0, .16)); g.add(mesh(new T.CylinderGeometry(.036, .024, .1, 9), wood('#1d1512'), 0, .48)); const f = flame(.2, .4, 3); f.position.y = .47; g.add(f); const l = new T.PointLight('#ff8a3c', 3.2, 5, 1.8); l.position.y = .65; g.add(l); return g; },
   none: () => new T.Group(),
 };
 export function weight(kind, big = 1, c = '#30363d') {   // origin at the grip
@@ -192,6 +193,7 @@ export class Hero {
     const g = new T.PlaneGeometry(1, 1, 8, 9), fur_ = on === 'fur'; this.cloak = mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .95, side: T.DoubleSide })); this.cloak.frustumCulled = false; this.group.add(this.cloak);
     const ruff = mesh(keep('ruff', () => fur(carve(Array.from({ length: 9 }, (_, i) => { const a = (i / 8 - .5) * 4.4 + Math.PI; return { e: [Math.sin(a) * .15, Math.abs(i - 4) * -.012 + .02, Math.cos(a) * .115 - .02, .046, .034, .046], k: .03 }; }), .012), .035, 8, .7)), furMat(fur_ ? '#e3dccd' : '#54483c', null, 180)); ruff.position.set(0, this.j.shUp - this.j.chestUp + .01, 0); this.b.chest.add(ruff); this.worn.push(ruff);
   }
+  hold(o) { this.setWeapon(''); const r = this.rest.R; o.position.copy(r.grip); o.quaternion.setFromUnitVectors(Y, r.knuckle.clone().addScaledVector(r.dir, .3).normalize()); this.b.handR.add(this.weapon = o); return o; }   // anything at all, in the right hand
   free() { free(this.group); }
   setProps(list) { for (const p of this.props) free(p.obj); this.props = list; for (const p of list) this.group.add(p.obj); }
 
