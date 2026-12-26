@@ -1,5 +1,6 @@
 // The rules. No screens in here, so everything can be tested and tuned.
 import { MOVES, PATS } from './moves.js';
+import { PIECES, comfort, shelter, cleanBase } from './build.js';
 export const GROUPS = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', core: 'Core', legs: 'Legs', glutes: 'Glutes' };
 export const STATS = { ...GROUPS, stamina: 'Stamina' };
 const PAT_GROUPS = { squat: ['legs', 'glutes'], hinge: ['glutes', 'back'], push: ['chest', 'shoulders'], pull: ['back', 'arms'], arms: ['arms', 'shoulders'], core: ['core'], carry: ['core', 'back'] };
@@ -21,12 +22,12 @@ export const RARITY = [['Common', '#a9b4bd', 60], ['Fine', '#5fb7e8', 160], ['Ep
 const I = (slot, r, name, w) => ({ slot, r, name, w });
 export const ITEMS = {
   club: I('weapon', 0, 'Knotted Club', { weapon: 'club' }), axe1: I('weapon', 0, 'Woodcutter’s Axe', { weapon: 'axe' }), sword1: I('weapon', 1, 'Raider’s Sword', { weapon: 'sword' }), hammer1: I('weapon', 1, 'Forge Hammer', { weapon: 'hammer' }), axe2: I('weapon', 2, 'Moonbite', { weapon: 'axe', weaponC: '#8fd6ff' }), great1: I('weapon', 2, 'Widowmaker', { weapon: 'greataxe', weaponC: '#c8b8a8' }), sword2: I('weapon', 3, 'Dawnbreaker', { weapon: 'sword', weaponC: '#ffd257' }), frost: I('weapon', 3, 'Winter’s Edge', { weapon: 'frost' }), great2: I('weapon', 3, 'Surtr’s Ember', { weapon: 'greataxe', weaponC: '#ff7a3a' }),
-  cap: I('helm', 0, 'Leather Cap', { helm: 'cap' }), nasal: I('helm', 1, 'Iron Helm', { helm: 'nasal' }), wolf: I('helm', 1, 'Grey Wolf Hood', { helm: 'wolf' }), horned: I('helm', 2, 'Horned Helm', { helm: 'horned' }), wolf2: I('helm', 2, 'White Wolf Hood', { helm: 'wolf', helmC: '#e8eef2' }), gold: I('helm', 3, 'Golden Horns', { helm: 'horned', helmC: '#ffcb4f' }), crown: I('helm', 3, 'Jarl’s Crown', { helm: 'crown' }),
+  cap: I('helm', 0, 'Leather Cap', { helm: 'cap' }), nasal: I('helm', 1, 'Iron Helm', { helm: 'nasal' }), wolf: I('helm', 1, 'Bear Hood', { helm: 'wolf', helmC: '#4a3626' }), horned: I('helm', 2, 'Horned Helm', { helm: 'horned' }), wolf2: I('helm', 2, 'White Bear Hood', { helm: 'wolf', helmC: '#e8eef2' }), gold: I('helm', 3, 'Golden Horns', { helm: 'horned', helmC: '#ffcb4f' }), crown: I('helm', 3, 'Jarl’s Crown', { helm: 'crown' }),
   tank: I('top', 0, 'Rough Tunic', { top: 'tank' }), tunic: I('top', 0, 'Short-Sleeve Tunic', { top: 'tunic' }), long: I('top', 1, 'Winter Tunic', { top: 'long' }), fur: I('top', 1, 'Bear Vest', { top: 'fur', topC: '#5b4734' }), mail: I('top', 2, 'Ringmail', { top: 'mail', topC: '#8d99a3' }), fur2: I('top', 2, 'White Bear Vest', { top: 'fur', topC: '#e3e6e4' }), mail2: I('top', 3, 'Golden Mail', { top: 'mail', topC: '#e6b048' }),
   trews: I('legs', 0, 'Wool Trousers', { legs: 'trousers' }), shorts: I('legs', 0, 'Training Shorts', { legs: 'shorts' }), baggy: I('legs', 1, 'Rus Trousers', { legs: 'baggy' }),
   shoes: I('boots', 0, 'Turnshoes', { boots: 'low' }), furb: I('boots', 1, 'Fur Boots', { boots: 'fur', bootsC: '#5a4330' }), high: I('boots', 1, 'Riding Boots', { boots: 'high', bootsC: '#2d211a' }), furw: I('boots', 2, 'Snowfox Boots', { boots: 'fur', bootsC: '#eef2f4' }),
   lbr: I('bracers', 0, 'Leather Bracers', { bracers: 'leather' }), sbr: I('bracers', 1, 'Iron Bracers', { bracers: 'steel', bracersC: '#a3afb8' }), gbr: I('bracers', 3, 'Oath Rings', { bracers: 'steel', bracersC: '#ffc64a' }),
-  fpad: I('pads', 1, 'Bearskin Shoulders', { pads: 'fur' }), spad: I('pads', 2, 'Steel Shoulders', { pads: 'steel' }), wpad: I('pads', 2, 'Snow Wolf Shoulders', { pads: 'fur', padsC: '#eef2f4' }), gpad: I('pads', 3, 'Sun Shoulders', { pads: 'steel', padsC: '#ffc64a' }),
+  fpad: I('pads', 1, 'Bearskin Shoulders', { pads: 'fur' }), spad: I('pads', 2, 'Steel Shoulders', { pads: 'steel' }), wpad: I('pads', 2, 'White Bear Shoulders', { pads: 'fur', padsC: '#eef2f4' }), gpad: I('pads', 3, 'Sun Shoulders', { pads: 'steel', padsC: '#ffc64a' }),
   cloak: I('cloak', 1, 'Traveller’s Cloak', { cloak: 1 }), cloak2: I('cloak', 2, 'Fur Cloak', { cloak: 'fur' }), cloak3: I('cloak', 3, 'Cloak of the Fallen King', { cloak: 'fur', cloakC: '#3a2a68' }),
 };
 export const SLOTS = { weapon: 'Weapon', helm: 'Helm', top: 'Top', legs: 'Legs', boots: 'Boots', bracers: 'Bracers', pads: 'Shoulders', cloak: 'Cloak' };
@@ -38,18 +39,21 @@ export const PERKS = {
   small: ['Grit', 'Small Fires', '5-minute workouts give 50% more XP. For the hard days.', 2], rest: ['Grit', 'Deep Rest', 'Rested muscles earn even more: +50% instead of +25%.', 5], wind: ['Grit', 'Second Wind', 'After your 8th set, every set gives 30% more XP.', 8], back: ['Grit', 'Homecoming', 'Coming back after 3 or more days away starts with a free chest.', 12],
   eye: ['Fortune', 'Raven’s Eye', 'Better odds of rare loot in every chest.', 3], path: ['Fortune', 'Pathfinder', 'Walks turn up finds more often.', 3], haggle: ['Fortune', 'Silver Tongue', 'Everything in the shop costs 25% less.', 7], four: ['Fortune', 'Greedy Hands', 'Chests show 4 cards instead of 3.', 11],
 };
-export const CAMP = { fire: ['Fire pit', [80, 220]], rack: ['Weight rack', [60, 180, 400]], banner: ['Banners', [90, 260]], house: ['Your home', [250, 900]], boat: ['Longship', [600]], statue: ['Statue of you', [1500]] };
+export const CAMP = { fire: ['Fire pit', [80, 220]], rack: ['Weight rack', [60, 180, 400]], banner: ['Banners', [90, 260]], boat: ['Longship', [600]], statue: ['Statue of you', [1500]] };
 
-// The first four are the settlers who killed your wolf. After them, the old things on the ridge wake up.
+// Ten mountains around Banff, one road. Five bosses, with a smaller one (mini) guarding the way to each.
+// The first four bosses are the settlers who burned your home. The fifth is the one who sent them.
 export const REALMS = [
-  { place: 'fjord', name: 'The Trapline', foes: ['trapper', 'hound'], kills: 2, boss: 'hask', need: 120, line: 'His snares ring the whole shore. She stepped in one of them.' },
-  { place: 'fen', name: 'The Dog Marsh', foes: ['hound', 'trapper', 'guard'], kills: 3, boss: 'orm', need: 230, line: 'You can hear his kennels a mile off.' },
-  { place: 'farm', name: 'The Burned Farm', foes: ['torch', 'guard', 'hound'], kills: 4, boss: 'sigrun', need: 340, line: 'This was your home. She lit it.' },
-  { place: 'settle', name: 'The Settler Camp', foes: ['guard', 'torch', 'raider'], kills: 5, boss: 'vane', need: 450, line: 'Every road they cut leads back to this gate.' },
-  { place: 'fjord', name: 'The Quiet Fjord', foes: ['raider', 'draugr'], kills: 3, boss: 'keeper', need: 560, line: 'The fires woke something in the stone.' },
-  { place: 'fen', name: 'The Drowned Fen', foes: ['bogman', 'troll', 'draugr'], kills: 4, boss: 'mireking', need: 670, line: 'The drums under the water never stop.' },
-  { place: 'ridge', name: 'The Frozen Ridge', foes: ['icedraugr', 'raider', 'troll'], kills: 4, boss: 'hrimgar', need: 780, line: 'No one who climbs it comes down in summer.' },
-  { place: 'ember', name: 'The Ember Halls', foes: ['emberman', 'draugr', 'troll'], kills: 5, boss: 'surtr', need: 890, line: 'The mountain has a heartbeat.' },
+  { place: 'tunnel', name: 'Tunnel Mountain', m: 1692, mini: 1, foes: ['trapper'], kills: 1, boss: 'poacher', need: 44, line: 'Small hill, small man. Start here.' },
+  { place: 'sulphur', name: 'Sulphur Mountain', m: 2451, foes: ['trapper', 'hound'], kills: 3, boss: 'hask', need: 135, line: 'His snares ring the hot springs. She stepped in one of them.' },
+  { place: 'norquay', name: 'Mount Norquay', m: 2522, mini: 1, foes: ['hound', 'trapper', 'guard'], kills: 3, boss: 'scout', need: 215, line: 'She sees everyone who comes up the valley. She saw you leave for wood.' },
+  { place: 'cascade', name: 'Cascade Mountain', m: 2998, foes: ['hound', 'guard'], kills: 4, boss: 'orm', need: 290, line: 'The settlers built their town under the falls. You can hear his kennels from the road.' },
+  { place: 'rundle', name: 'Mount Rundle', m: 2948, mini: 1, foes: ['raider', 'draugr'], kills: 3, boss: 'keeper', need: 355, line: 'Their quarry woke something in the stone.' },
+  { place: 'victoria', name: 'Mount Victoria', m: 3464, foes: ['torch', 'guard', 'icedraugr'], kills: 4, boss: 'sigrun', need: 420, line: 'She lit your house. Now she lives by the ice, where nothing burns.' },
+  { place: 'babel', name: 'Mount Babel', m: 3101, mini: 1, foes: ['bogman', 'troll', 'draugr'], kills: 3, boss: 'mireking', need: 475, line: 'The drums under the lake never stop.' },
+  { place: 'castle', name: 'Castle Mountain', m: 2766, foes: ['guard', 'torch', 'raider'], kills: 5, boss: 'vane', need: 535, line: 'The mountain is a fortress. Their captain made it his.' },
+  { place: 'temple', name: 'Mount Temple', m: 3543, mini: 1, foes: ['emberman', 'draugr', 'troll'], kills: 4, boss: 'surtr', need: 590, line: 'The larches look like fire. Some of it is.' },
+  { place: 'assiniboine', name: 'Mount Assiniboine', m: 3618, foes: ['icedraugr', 'emberman', 'troll'], kills: 5, boss: 'hrimgar', need: 645, line: 'The highest of them all. He gave the order.' },
 ];
 // name, health, damage, guard, and combos. Each blow is [side, seconds until it lands, how hard, hesitation].
 // Sides: l and r come from your left or right, o from overhead, x can't be parried, only dodged.
@@ -58,32 +62,35 @@ export const FOE = {
   hound: ['Houndsman', 170, 28, 4, [[['l', .95, .8], ['r', .75, .8]], [['r', .9, 1], ['o', .95, 1]], [['x', 1.25, 1.3]]]],
   guard: ['Camp Guard', 190, 30, 5, [[['r', .95, .9], ['l', .8, .9]], [['o', 1, 1.1, .3], ['r', .7, .8]], [['l', .9, .8], ['x', 1.05, 1.3]]]],
   torch: ['Torchbearer', 175, 30, 4, [[['r', .85, .8], ['l', .7, .7], ['r', .7, .8]], [['x', 1.1, 1.3]], [['o', .95, 1.1, .35], ['l', .7, .8]]]],
-  raider: ['Wolf Raider', 190, 32, 5, [[['r', .85, .9], ['l', .7, .8]], [['l', .8, .8], ['r', .65, .8], ['o', .9, 1.1]], [['o', 1, 1.1, .4]]]],
+  raider: ['Raider', 190, 32, 5, [[['r', .85, .9], ['l', .7, .8]], [['l', .8, .8], ['r', .65, .8], ['o', .9, 1.1]], [['o', 1, 1.1, .4]]]],
   draugr: ['Draugr', 195, 32, 5, [[['o', 1.15, 1.2, .45]], [['r', 1, .9, .25], ['l', .75, .9]], [['x', 1.2, 1.4]]]],
   troll: ['Fen Troll', 220, 38, 6, [[['x', 1.3, 1.4]], [['r', 1.05, 1.1], ['o', 1.05, 1.3]], [['l', .95, 1, .4], ['r', .8, 1]]]],
   bogman: ['Bog Walker', 200, 32, 5, [[['l', 1, .9], ['l', .7, .8], ['r', .8, .9]], [['o', 1.05, 1.2, .4]], [['r', .85, .8], ['x', 1, 1.3]]]],
   icedraugr: ['Ice Draugr', 205, 34, 5, [[['r', .8, .9], ['l', .62, .8], ['o', .9, 1.1]], [['o', 1, 1.2, .5]], [['x', 1.1, 1.3], ['r', .75, .8]]]],
   emberman: ['Ember Guard', 220, 34, 6, [[['l', .8, .9], ['r', .62, .8], ['l', .62, .8]], [['x', 1, 1.4]], [['o', .95, 1.1, .45], ['r', .6, .9]]]],
+  poacher: ['Skarl the Poacher', 185, 26, 4, [[['r', 1.1, .9]], [['r', 1.05, .8], ['l', .9, .8]], [['x', 1.3, 1.2]]]],
+  scout: ['Ravna the Scout', 255, 32, 6, [[['r', .85, .8], ['l', .7, .8]], [['x', 1.05, 1.2], ['r', .8, .8]], [['l', .8, .8], ['r', .65, .8], ['o', .9, 1, .3]]]],
   hask: ['Hask the Trapper', 305, 33, 6, [[['r', 1, 1], ['l', .8, .9]], [['o', 1.05, 1.2, .35], ['r', .75, .9]], [['r', .85, .8], ['l', .7, .8], ['x', 1.1, 1.4]]]],
   orm: ['Orm, Master of Hounds', 350, 37, 8, [[['o', 1.1, 1.3, .45], ['x', 1.05, 1.4]], [['l', .85, .9], ['r', .7, .9], ['l', .65, .8]], [['x', 1.1, 1.4], ['o', .9, 1.2, .4]]]],
   sigrun: ['Sigrun the Torch', 325, 35, 7, [[['r', .75, .8], ['l', .58, .7], ['r', .58, .7], ['l', .58, .7]], [['o', .9, 1.1, .5], ['l', .6, .9]], [['x', .95, 1.3], ['r', .65, .8], ['o', .8, 1.1, .3]]]],
   vane: ['Captain Vane', 385, 39, 9, [[['r', .75, .9], ['l', .6, .8], ['o', .85, 1.2, .5]], [['l', .7, .8], ['x', .9, 1.4], ['r', .62, .9]], [['r', .7, .8, .35], ['l', .55, .8], ['r', .55, .8], ['l', .55, .8], ['x', 1, 1.5]]]],
-  keeper: ['The Stone Keeper', 415, 41, 10, [[['x', 1.3, 1.5], ['o', 1, 1.2]], [['r', .95, 1.1, .5], ['l', .7, 1]], [['l', .8, .9], ['r', .65, .9], ['x', 1.05, 1.5, .4]]]],
-  mireking: ['Grum, the Mire King', 430, 41, 10, [[['l', .85, 1], ['l', .62, .9], ['x', 1, 1.5]], [['o', 1, 1.3, .6], ['r', .62, .9]], [['r', .75, .9], ['l', .6, .9], ['r', .6, .9], ['o', .85, 1.2, .4]]]],
-  hrimgar: ['Hrimgar, the Winter King', 440, 43, 10, [[['r', .7, .9], ['l', .55, .8], ['r', .55, .8], ['o', .8, 1.2, .5]], [['x', .95, 1.4], ['x', .9, 1.4]], [['o', .9, 1.2, .7], ['l', .52, .9], ['r', .52, .9]]]],
-  surtr: ['Surtr, Lord of Embers', 470, 45, 11, [[['l', .68, .9], ['r', .52, .8], ['l', .52, .8], ['x', .9, 1.5]], [['o', .85, 1.2, .65], ['o', .7, 1.1]], [['r', .65, .8, .4], ['l', .5, .8], ['r', .5, .8], ['l', .5, .8], ['o', .8, 1.3, .5]]]],
+  keeper: ['The Stone Keeper', 330, 36, 8, [[['x', 1.3, 1.5], ['o', 1, 1.2]], [['r', .95, 1.1, .5], ['l', .7, 1]], [['l', .8, .9], ['r', .65, .9], ['x', 1.05, 1.5, .4]]]],
+  mireking: ['Grum, the Mire King', 340, 37, 8, [[['l', .85, 1], ['l', .62, .9], ['x', 1, 1.5]], [['o', 1, 1.3, .6], ['r', .62, .9]], [['r', .75, .9], ['l', .6, .9], ['r', .6, .9], ['o', .85, 1.2, .4]]]],
+  hrimgar: ['Hrimgar, the Winter King', 440, 42, 10, [[['r', .7, .9], ['l', .55, .8], ['r', .55, .8], ['o', .8, 1.2, .5]], [['x', .95, 1.4], ['x', .9, 1.4]], [['o', .9, 1.2, .7], ['l', .52, .9], ['r', .52, .9]]]],
+  surtr: ['Surtr, Lord of Embers', 370, 39, 9, [[['l', .68, .9], ['r', .52, .8], ['l', .52, .8], ['x', .9, 1.5]], [['o', .85, 1.2, .65], ['o', .7, 1.1]], [['r', .65, .8, .4], ['l', .5, .8], ['r', .5, .8], ['l', .5, .8], ['o', .8, 1.3, .5]]]],
 };
 // what he did, what he says when you turn up, and what happens after. {wolf} is your wolf's name.
 export const BOSS_LINE = {
-  hask: ['He set the snare that held {wolf}.', 'His traps are at the bottom of the fjord. One.'], orm: ['He loosed nine dogs on {wolf}. She put down six.', 'You open the kennels. Not one of them stays for him. Two.'], sigrun: ['She burned your home with everything in it.', 'You leave her torch in the river. Three.'], vane: ['He wears {wolf}’s coat.', 'You carry {wolf} home. Behind you, the camp burns to the ground.'],
-  keeper: ['A mountain that learned to hate.', 'The stone splits. The light runs back out to sea.'], mireking: ['He has eaten three kings and kept one crown.', 'The drums stop. For the first time in years, frogs.'], hrimgar: ['Sixty winters on the same throne.', 'He bows his head. Behind him, the snow begins to melt.'], surtr: ['He was old when the sun was young.', 'The halls go dark, then warm. Your name will be sung here.'],
+  poacher: ['He sold them the map to your door.', 'He runs. He leaves his boots. The hill is yours again.'], scout: ['She watched your house for a month before they came.', 'No one is watching the valley now.'],
+  hask: ['He set the snare that held {wolf}.', 'His traps are at the bottom of the spring. One.'], orm: ['He loosed nine dogs on {wolf}. She put down six.', 'You open the kennels. Not one of them stays for him. Two.'], sigrun: ['She burned your home with everything in it.', 'You leave her torch in the river. Three.'], vane: ['He carries the axe your father built your house with.', 'You take your father’s axe home. Four. But he laughed at the end, and looked up at the white peak.'],
+  keeper: ['A mountain that learned to hate.', 'The stone splits. The light runs back into the mountain.'], mireking: ['He has eaten three kings and kept one crown.', 'The drums stop. For the first time in years, frogs.'], hrimgar: ['He wanted the valley empty. He sent the settlers to empty it.', 'He bows his head. Behind him, the snow begins to melt. Five.'], surtr: ['He was old when the sun was young.', 'The fire goes out of the trees. They’re only gold.'],
 };
 export const TWISTS = [
   ['Blood Moon', 'Your attacks hit 20% harder today.', { dmg: 1.2 }], ['Arm Day at the Gates', 'Arm and shoulder reps give 50% more XP.', { group: ['arms', 'shoulders'] }], ['Earthshaker', 'Leg and glute reps give 50% more XP.', { group: ['legs', 'glutes'] }], ['War Drums', 'Get 12 perfect timings in the fight for 40 extra coins.', { perfect: 12 }],
   ['Iron Heart', 'Core and back reps give 50% more XP.', { group: ['core', 'back'] }], ['Golden Fog', 'Chests have better odds today.', { luck: 1 }], ['Berserk', 'The last 3 reps of every set give double XP.', { last: 1 }], ['Shield Wall', 'Chest and shoulder reps give 50% more XP.', { group: ['chest', 'shoulders'] }],
 ];
 export const QUESTS = {
-  any: ['Finish any workout', 1, 40], twelve: ['Finish 8 sets in one day', 8, 60], walk: ['Walk for 10 minutes', 10, 50], perfect: ['Get 15 perfect timings', 15, 40], legs: ['Do 2 sets for legs or hips', 2, 45], upper: ['Do 3 sets of push, pull or arms', 3, 45], core: ['Do 2 sets for core or carries', 2, 40], two: ['Do an exercise you haven’t done this week', 1, 45],
+  any: ['Finish any workout', 1, 40], twelve: ['Finish 8 sets in one day', 8, 60], walk: ['Walk for 10 minutes', 10, 50], perfect: ['Get 15 perfect timings', 15, 40], legs: ['Do 2 sets for legs or hips', 2, 45], upper: ['Do 3 sets of push, pull or arms', 3, 45], core: ['Do 2 sets for core or carries', 2, 40], two: ['Do an exercise you haven’t done this week', 1, 45], build: ['Build 2 things at your base', 2, 40], fire: ['Put wood on the fire', 1, 30], fight: ['Win a fight', 1, 45],
 };
 
 export const SIZES = { lb: { dumbbell: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50], kettlebell: [10, 15, 18, 20, 26, 30, 35, 44, 53] }, kg: { dumbbell: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24], kettlebell: [4, 6, 8, 10, 12, 16, 20, 24, 28] } };
@@ -93,7 +100,7 @@ export const fresh = now => ({
   v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
   worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 7, legs: 5, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), coins: 0, perks: [], camp: zero(CAMP),
   kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
-  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, job: null, craft: { drill: 0, work: 0, search: 0 }, keeps: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
+  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, job: null, craft: { drill: 0, work: 0, hunt: 0, quarry: 0, search: 0 }, keeps: [], road: 2, bag: { wood: 0, stone: 0, food: 0, hide: 0 }, base: [], fuel: 0, fed: 0, salvaged: false, oath: 0, kept: 0, done: 0, eased: -1, restedOn: -1, skirm: -1, fresh: 0, steps: [], stars: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
 });
 
 // Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
@@ -106,9 +113,11 @@ export function clean(raw, now) {
   s.xp = num(raw.xp, 0, 1e7, 0); for (const k of Object.keys(s.mus)) s.mus[k] = num(raw.mus?.[k], 0, 1e6, 0); s.coins = int(raw.coins, 0, 1e7, 0); s.perks = list(raw.perks, k => has(PERKS, k)); for (const k of Object.keys(CAMP)) s.camp[k] = int(raw.camp?.[k], 0, CAMP[k][1].length, 0);
   s.kinds = list(raw.kinds, k => k === 'dumbbell' || k === 'kettlebell'); s.unit = raw.unit === 'kg' ? 'kg' : 'lb'; for (const u of ['lb', 'kg']) for (const k of ['dumbbell', 'kettlebell']) s.weights[u][k] = list(raw.weights?.[u]?.[k], n => Number.isFinite(n) && n > 0 && n <= 200, 30).sort((a, b) => a - b);
   s.pair = !!raw.pair; s.swings = !!raw.swings; for (const id of Object.keys(MOVES)) { if (has(raw.pick || {}, id)) s.pick[id] = int(raw.pick[id], 0, 60, 0); if (has(raw.reps || {}, id)) s.reps[id] = int(raw.reps[id], 3, 90, MOVES[id].n || MOVES[id].s); if (raw.easy?.[id]) s.easy[id] = true; const h = raw.hist?.[id]; if (h) s.hist[id] = { sets: int(h.sets, 0, 1e6, 0), best: num(h.best, 0, 200, 0), unit: h.unit === 'kg' ? 'kg' : 'lb', day: int(h.day, 0, 1e6, 0) }; }
-  s.ban = list(raw.ban, k => has(MOVES, k)); const old = raw.story === undefined; s.realm = old ? 0 : int(raw.realm, 0, 9999, 0); s.slain = old ? 0 : int(raw.slain, 0, 9999, 0);   // saves from before the settlers start that road at its beginning, as strong as they are
-  for (const k of Object.keys(FOE)) if (raw.wounds?.[k] > 0) s.wounds[k] = num(raw.wounds[k], 0, 999, 0); s.fell = list(raw.fell, k => LOOP(s.realm).some(r => r.boss === k)); s.ready = readyOk(raw.ready); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
-  s.days = (Array.isArray(raw.days) ? raw.days : []).filter(d => Number.isInteger(d?.d)).slice(-400).map(d => ({ d: d.d, sets: Object.fromEntries(Object.keys(PATS).map(k => [k, int(d.sets?.[k], 0, 99, 0)])), min: num(d.min, 0, 999, 0), walk: num(d.walk, 0, 999, 0), xp: num(d.xp, 0, 1e6, 0), feel: ['Fun', 'Fine', 'A chore'].includes(d.feel) ? d.feel : '', opens: int(d.opens, 0, 999, 0), hurt: int(d.hurt, 0, 99, 0) }));
+  s.ban = list(raw.ban, k => has(MOVES, k)); const old = raw.story === undefined; const road = raw.road === 2, beaten = old || road ? [] : [...['hask', 'orm', 'sigrun', 'vane', 'keeper', 'mireking', 'hrimgar', 'surtr'].slice(0, int(raw.realm, 0, 8, 0)), ...(Array.isArray(raw.fell) ? raw.fell : [])]; s.realm = road ? int(raw.realm, 0, 9999, 0) : 0; s.slain = road ? int(raw.slain, 0, 9999, 0) : 0;   // saves from before the settlers start that road at its beginning, as strong as they are
+  for (const k of Object.keys(FOE)) if (raw.wounds?.[k] > 0) s.wounds[k] = num(raw.wounds[k], 0, 999, 0); s.fell = list(road ? raw.fell : beaten, k => LOOP(s.realm).some(r => r.boss === k)); advance(s);
+  if (!road) { s.story = 0; if (raw.camp?.house) { s.bag.wood = 60 * int(raw.camp.house, 0, 2, 0); s.coins += [0, 250, 1150][int(raw.camp.house, 0, 2, 0)]; } }   // the old house burned down in the new story, so its price comes back
+  else { for (const k of Object.keys(s.bag)) s.bag[k] = int(raw.bag?.[k], 0, 99999, 0); s.base = cleanBase(raw.base); s.fuel = num(raw.fuel, 0, now + 48 * HR, 0); s.fed = num(raw.fed, 0, now + 48 * HR, 0); s.salvaged = !!raw.salvaged; s.oath = num(raw.oath, 0, now, 0); s.kept = int(raw.kept, 0, 9999, 0); s.done = num(raw.done, 0, now, 0); s.eased = int(raw.eased, -1, 1e6, -1); s.restedOn = int(raw.restedOn, -1, 1e6, -1); s.skirm = int(raw.skirm, -1, 1e6, -1); s.fresh = num(raw.fresh, 0, .5, 0); s.steps = list(raw.steps, k => has(STEPS, k)); s.stars = list(raw.stars, k => has(FOE, k)); } s.ready = readyOk(raw.ready); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
+  s.days = (Array.isArray(raw.days) ? raw.days : []).filter(d => Number.isInteger(d?.d)).slice(-400).map(d => ({ d: d.d, sets: Object.fromEntries(Object.keys(PATS).map(k => [k, int(d.sets?.[k], 0, 99, 0)])), rest: !!d.rest, min: num(d.min, 0, 999, 0), walk: num(d.walk, 0, 999, 0), xp: num(d.xp, 0, 1e6, 0), feel: ['Fun', 'Fine', 'A chore'].includes(d.feel) ? d.feel : '', opens: int(d.opens, 0, 999, 0), hurt: int(d.hurt, 0, 99, 0) }));
   for (const k of Object.keys(GROUPS)) if (Number.isFinite(raw.trained?.[k])) s.trained[k] = raw.trained[k];
   const q = raw.quests; if (q && Number.isInteger(q.day)) { s.quests = { day: q.day, ids: list(q.ids, k => has(QUESTS, k), 3), at: {}, paid: list(q.paid, k => has(QUESTS, k)) }; for (const k of s.quests.ids) s.quests.at[k] = num(q.at?.[k], 0, 999, 0); }
   s.week = { id: int(raw.week?.id, -1, 1e6, -1), paid: !!raw.week?.paid }; s.bought = list(raw.bought, x => typeof x === 'string' && x.length < 40, 20); s.notes = text(raw.notes, 8000); for (const k of ['sound', 'music', 'voice', 'buzz']) s.set[k] = raw.set?.[k] !== false; s.set.pace = num(raw.set?.pace, .7, 1.4, 1); s.set.rest = int(raw.set?.rest, 15, 90, 35);
@@ -141,12 +150,13 @@ export const weekDays = (s, d) => s.days.filter(e => weekOf(e.d) === weekOf(d) &
 export const weekSets = (s, d) => { const o = zero(PATS); for (const e of s.days) if (e.d > d - 7) for (const k in o) o[k] += e.sets[k]; return o; };
 export const rested = (s, g, t) => s.trained[g] != null && t - s.trained[g] > 40 * 36e5;
 // Realms repeat after the last one, each time round a bit stronger.
-const N = REALMS.length, realmNo = n => { const r = REALMS[n % N], again = Math.floor(n / N); return { ...r, n, again, name: r.name + (again ? ' ' + 'I'.repeat(Math.min(3, again + 1)) : ''), need: r.need + again * 880 }; };
-const LOOP = n => { const a = n < 4 ? 0 : 4 + Math.floor((n - 4) / 4) * 4; return [0, 1, 2, 3].map(i => realmNo(a + i)); };
+const N = REALMS.length, realmNo = n => { const r = REALMS[n % N], again = Math.floor(n / N); return { ...r, n, again, name: r.name + (again ? ' ' + 'I'.repeat(Math.min(3, again + 1)) : ''), need: r.need + again * 600 }; };
+const LOOP = n => { const a = Math.floor(n / N) * N; return REALMS.map((_, i) => realmNo(a + i)); };
+function advance(s) { while (s.fell.includes(realmNo(s.realm).boss)) { s.realm++; if (s.realm % N === 0) s.fell = []; } }
 export const realm = s => realmNo(s.realm);
-export const chapter = s => LOOP(s.realm);   // the four bosses on the map right now
-export const foeAt = (s, n = 0) => { const r = realm(s), id = r.foes[(s.slain + n + s.spin) % r.foes.length], from = s.realm ? realmNo(s.realm - 1).need : 26; return { id, name: (r.again ? 'Elder ' : '') + FOE[id][0], hp: FOE[id][1] + r.again * 8, need: Math.round(from + (r.need - from) * Math.min(.85, .2 + .65 * s.slain / r.kills)) }; };
-export const bossAt = (s, id) => { const r = chapter(s).find(x => x.boss === id) || realm(s), f = t => t.replaceAll('{wolf}', s.wolf); return { id: r.boss, n: r.n, place: r.place, where: r.name, name: FOE[r.boss][0] + (r.again ? ', risen' : ''), hp: FOE[r.boss][1] + r.again * 10, need: r.need, line: f(BOSS_LINE[r.boss][0]), win: f(BOSS_LINE[r.boss][1]) }; };
+export const chapter = s => LOOP(s.realm);   // the ten on the map right now
+export const foeAt = (s, n = 0) => { const r = realm(s), id = r.foes[(s.slain + n + s.spin) % r.foes.length], from = s.realm ? realmNo(s.realm - 1).need : 24; return { id, name: (r.again ? 'Elder ' : '') + FOE[id][0], hp: FOE[id][1] + r.again * 8, need: Math.round(from + (r.need - from) * Math.min(.85, .2 + .65 * s.slain / r.kills)) }; };
+export const bossAt = (s, id) => { const r = chapter(s).find(x => x.boss === id) || realm(s), f = t => t.replaceAll('{wolf}', s.wolf); return { id: r.boss, n: r.n, place: r.place, where: r.name, name: FOE[r.boss][0] + (r.again ? ', risen' : ''), hp: FOE[r.boss][1] + r.again * 10, need: r.need, mini: !!r.mini, m: r.m, line: f(BOSS_LINE[r.boss][0]), win: f(BOSS_LINE[r.boss][1]) }; };
 export const bossOf = s => bossAt(s, realm(s).boss);
 export const bossOpen = s => power(s) >= realm(s).need;   // strong enough for a fair fight. You can always try sooner.
 // How a fight will feel, by your Power against theirs.
@@ -184,7 +194,7 @@ export function choose(s, pat, d, used = [], r = Math.random) {   // prefer some
   const age = id => s.hist[id] ? Math.min(12, d - s.hist[id].day) : 7; return a.map(id => [age(id) + r() * 5 - (s.hist[id] ? 0 : level(s) < 3 && ['halo', 'crawl', 'pullover', 'waiter', 'side', 'stagger', 'pushpress', 'revcurl'].includes(id) ? 6 : 0), id]).sort((x, y) => y[0] - x[0])[0][1];
 }
 export function plan(s, min, d, r = Math.random) {
-  const wk = weekSets(s, d), order = Object.keys(PATS).map(k => [wk[k] * (k === 'arms' || k === 'carry' ? 1.35 : 1) + (k === 'arms' ? 1.5 : k === 'carry' ? 1.2 : 0) + r() * .9, k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), k = min <= 5 ? 4 : min <= 15 ? 5 : 7, ids = []; for (const p of order) { if (ids.length >= k) break; const id = choose(s, p, d, ids, r); if (id) ids.push(id); }
+  const wk = weekSets(s, d), order = Object.keys(PATS).map(k => [wk[k] * (k === 'arms' || k === 'carry' ? 1.35 : 1) + (k === 'arms' ? 1.5 : k === 'carry' ? 1.2 : 0) + r() * .9 + (s.days.some(e => e.d === d - 1 && e.sets[k]) ? 9 : 0), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), k = min <= 5 ? 4 : min <= 15 ? 5 : 7, ids = []; for (const p of order) { if (ids.length >= k) break; const id = choose(s, p, d, ids, r); if (id) ids.push(id); }
   // never train the same area back to back
   for (let i = 1; i < ids.length; i++) { const up = x => ['push', 'pull', 'arms'].includes(MOVES[x].pat); if (up(ids[i]) && up(ids[i - 1])) { const j = ids.findIndex((x, n) => n > i && !up(x)); if (j > 0) [ids[i], ids[j]] = [ids[j], ids[i]]; } }
   const warm = min <= 5 ? 24 : 45; let t = warm; const out = []; if (!ids.length) return { warm, sets: [], min };
@@ -193,16 +203,16 @@ export function plan(s, min, d, r = Math.random) {
 
 // ---------- Earning ----------
 export function repGain(s, id, i, n, o) {   // xp from one rep (or one tick of a hold). o: { now, twist, min, done }
-  const m = MOVES[id], out = {}, unit = m.s ? .34 : m.side ? .62 : 1, late = n - i <= 3 && !m.s; let k = 1; if (late && (perk(s, 'last') || o.twist?.last)) k *= 2; if (perk(s, 'titan')) k *= 1.15; if (o.min <= 5 && perk(s, 'small')) k *= 1.5; if (o.done >= 8 && perk(s, 'wind')) k *= 1.3; if (o.tired) k *= .25;
+  const m = MOVES[id], out = {}, unit = m.s ? .34 : m.side ? .62 : 1, late = n - i <= 3 && !m.s; let k = 1; if (late && (perk(s, 'last') || o.twist?.last)) k *= 2; if (perk(s, 'titan')) k *= 1.15; if (o.min <= 5 && perk(s, 'small')) k *= 1.5; if (o.done >= 8 && perk(s, 'wind')) k *= 1.3; k *= o.done < 6 ? 1.2 : o.done < 12 ? .65 : .25; if (o.fresh) k *= 1 + o.fresh; if (o.tired) k *= .25;
   for (const [g, v] of Object.entries(m.gain)) out[g] = v * unit * k * (rested(s, g, o.now) ? perk(s, 'rest') ? 1.5 : 1.25 : 1) * (o.twist?.group?.includes(g) ? 1.5 : 1); return out;
 }
 export function gain(s, o) {   // adds xp, says what levelled up
   const ups = [], l0 = level(s); let sum = 0; for (const [g, v] of Object.entries(o)) { const a = muscle(s.mus[g]).l; s.mus[g] += v; sum += v; const b = muscle(s.mus[g]).l; if (b > a) ups.push([g, b]); } s.xp += sum; return { ups, sum, hero: level(s) > l0 ? level(s) : 0 };
 }
-export function logSet(s, id, d, now) { const m = MOVES[id], e = today(s, d), l = load(s, id), h = s.hist[id] || { sets: 0, best: 0, unit: s.unit, day: 0 }, novel = d - h.day > 6; e.sets[m.pat]++; h.sets++; if (l.w && l.w > h.best) { h.best = l.w; h.unit = s.unit; } h.day = d; s.hist[id] = h; if (novel) quest(s, 'two', 1, d); quest(s, 'twelve', 1, d); if (['squat', 'hinge'].includes(m.pat)) quest(s, 'legs', 1, d); if (['push', 'pull', 'arms'].includes(m.pat)) quest(s, 'upper', 1, d); if (['core', 'carry'].includes(m.pat)) quest(s, 'core', 1, d); return m.pat; }
+export function logSet(s, id, d, now) { const m = MOVES[id], e = today(s, d), l = load(s, id), h = s.hist[id] || { sets: 0, best: 0, unit: s.unit, day: 0 }, novel = d - h.day > 6; e.sets[m.pat]++; h.sets++; if (l.w && l.w > h.best) { h.best = l.w; h.unit = s.unit; } h.day = d; s.hist[id] = h; s.bag.wood += 2; if (novel) quest(s, 'two', 1, d); quest(s, 'twelve', 1, d); if (['squat', 'hinge'].includes(m.pat)) quest(s, 'legs', 1, d); if (['push', 'pull', 'arms'].includes(m.pat)) quest(s, 'upper', 1, d); if (['core', 'carry'].includes(m.pat)) quest(s, 'core', 1, d); return m.pat; }
 export const markTrained = (s, pats, now) => { for (const p of pats) for (const g of PAT_GROUPS[p]) s.trained[g] = now; };
 
-export function quests(s, d) { if (s.quests.day !== d) { const r = rng(d * 7 + 3), pool = ['twelve', 'perfect', 'legs', 'upper', 'core', 'two'], ids = [r() < .5 ? 'any' : pool.splice(0, 1)[0], 'walk']; ids.push(pool[Math.floor(r() * pool.length)]); s.quests = { day: d, ids: [...new Set(ids)], at: {}, paid: [] }; } return s.quests.ids.map(id => ({ id, text: QUESTS[id][0], of: QUESTS[id][1], pay: QUESTS[id][2], at: Math.min(QUESTS[id][1], s.quests.at[id] || 0), paid: s.quests.paid.includes(id) })); }
+export function quests(s, d) { if (s.quests.day !== d) { const r = rng(d * 7 + 3), off = restDay(s, d), pool = off ? ['perfect', 'build', 'fire', 'fight'] : ['twelve', 'perfect', 'legs', 'upper', 'core', 'two', 'build', 'fire'], ids = [off ? 'fire' : r() < .5 ? 'any' : pool.splice(0, 1)[0], 'walk']; ids.push(pool[Math.floor(r() * pool.length)]); s.quests = { day: d, ids: [...new Set(ids)], at: {}, paid: [] }; } return s.quests.ids.map(id => ({ id, text: QUESTS[id][0], of: QUESTS[id][1], pay: QUESTS[id][2], at: Math.min(QUESTS[id][1], s.quests.at[id] || 0), paid: s.quests.paid.includes(id) })); }
 export function quest(s, id, n, d) { quests(s, d); if (s.quests.ids.includes(id)) s.quests.at[id] = (s.quests.at[id] || 0) + n; }
 export function claim(s, d) { const got = quests(s, d).filter(q => !q.paid && q.at >= q.of); for (const q of got) { s.quests.paid.push(q.id); s.coins += q.pay; } return got; }
 
@@ -216,8 +226,8 @@ export const take = (s, c) => { if (c.item) { if (!s.items.includes(c.item)) s.i
 export function shop(s, d) { const r = rng(d * 31 + 7), ids = Object.keys(ITEMS).filter(k => ITEMS[k].r > 0 || !['club', 'tank', 'trews', 'shoes'].includes(k)), out = []; while (out.length < 4 && ids.length) out.push(ids.splice(Math.floor(r() * ids.length), 1)[0]); return out.map(id => ({ id, cost: Math.round(RARITY[ITEMS[id].r][2] * (perk(s, 'haggle') ? .75 : 1)) })); }
 
 export function slay(s, foe, boss) {
-  s.coins += boss ? 200 : 25; delete s.wounds[foe.id]; if (!boss) { s.slain++; return; }
-  s.bosses++; if (!s.fell.includes(foe.id)) s.fell.push(foe.id); const from = s.realm; while (s.fell.includes(realm(s).boss)) { s.realm++; if (s.realm % 4 === 0) s.fell = []; } if (s.realm !== from) { s.slain = 0; s.wounds = {}; }   // a boss can fall early, out of order
+  s.coins += boss ? 200 : 25; s.bag.wood += boss ? 30 : 6; s.bag.stone += boss ? 20 : 3; delete s.wounds[foe.id]; if (!boss) { s.slain++; return; }
+  s.bosses++; if (!s.fell.includes(foe.id)) s.fell.push(foe.id); const from = s.realm; advance(s); if (s.realm !== from) { s.slain = 0; s.wounds = {}; }   // a boss can fall early, out of order
 }
 
 // ---------- The fight ----------
@@ -228,15 +238,15 @@ export const chargeOf = pat => Object.keys(CHARGES).find(k => CHARGES[k][2].incl
 export const sharpen = (c, v) => { c.edge = Math.min(.35, c.edge + v); };
 export function charge(c, pat) { const k = chargeOf(pat); if (c[k] < 3) c[k]++; else sharpen(c, .04); return k; }
 function readyOk(x) { if (!x || typeof x !== 'object') return null; const o = noCharges(); for (const k of Object.keys(CHARGES)) o[k] = Number.isInteger(x[k]) ? Math.min(3, Math.max(0, x[k])) : 0; o.edge = Number.isFinite(x.edge) ? Math.min(.35, Math.max(0, x.edge)) : 0; o.boss = !!x.boss; return o; }
-export const health = s => 100 + Math.min(40, (muscle(s.mus.stamina).l - 1) * 3) + s.keeps.length * 2;   // walks make you harder to beat
+export const health = s => 100 + Math.min(40, (muscle(s.mus.stamina).l - 1) * 3) + s.keeps.length * 2 + (s.fed > (s.clock || 0) ? 15 : 0);   // walks make you harder to beat
 // They attack in combos: parry (tap) or dodge (swipe) each blow. Then you get an opening, and every ring you hit is a strike.
 // Power decides how hard blows land, how fast they come and how forgiving the timing is. Skill does the rest.
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 export const WINDOW = [.04, .085, .14];   // seconds either side: perfect, good, clumsy
 export const judge = (off, k = 1) => { if (off == null) return 0; const a = Math.abs(off), i = WINDOW.findIndex(w => a <= w * k); return i < 0 ? 0 : 3 - i; };
 export const slip = (off, k = 1) => off != null && off >= -.2 * k && off <= .035;   // a dodge has to come just before the blow
-export function duel(s, c, boss, tw = {}, free = false) {   // boss: false, true for the current one, or an id
-  const foe = boss ? bossAt(s, boss === true ? realm(s).boss : boss) : foeAt(s), F = FOE[foe.id], r = power(s) / foe.need, me = health(s), stored = c.heavy + c.swift + c.shield, max = Math.round(foe.hp * (1 + Math.max(0, stored - 4) * (boss ? .02 : .05)));   // more attacks stored, tougher enemy, so long workouts still get a real fight
+export function duel(s, c, boss, tw = {}, free = false, need = 0) {   // boss: false, true for the current one, or an id
+  const foe = boss ? bossAt(s, boss === true ? realm(s).boss : boss) : foeAt(s); if (need) foe.need = need; const F = FOE[foe.id], r = power(s) / foe.need, me = health(s), stored = c.heavy + c.swift + c.shield, max = Math.round(foe.hp * (1 + Math.max(0, stored - 4) * (boss ? .02 : .05)));   // more attacks stored, tougher enemy, so long workouts still get a real fight
   return { foe, boss: !!boss, free, r, max, hp: Math.max(max * .4, max - (free ? 0 : s.wounds[foe.id] || 0)), me, meMax: me, atk: F[2] * lim(1 / r, .3, 4) ** 1.25, ways: F[4], poise: F[3], poiseMax: F[3], c: { ...c }, dmg: lim(r, .2, 3) ** .9 * (1 + c.edge) * (perk(s, 'heavy') ? 1.25 : 1) * (tw.dmg || 1),
     win: r < 1 ? lim(.52 + .48 * r, .7, 1) : lim(1 + .65 * (r - 1), 1, 2.3), fast: 1 + lim(1 - r, 0, 1) * .25, chain: perk(s, 'chain'), row: 0, perfect: 0, guard: false, rage: false, risen: false, clean: 0, left: 0, combo: 0 };
 }
@@ -267,7 +277,8 @@ export function lose(s, D) { if (!D.free) s.wounds[D.foe.id] = Math.min(D.max * 
 // Your hero keeps busy when the game is closed. One job at a time, until it's full. Moving in real life makes all of it faster.
 // What's been brought in is yours for good. What's left lying outside too long, the ravens get to: never more than half.
 export const JOBS = {
-  drill: ['Practise', 'Swings the axe until their arms shake.', 'Muscle XP', 'Practising'], work: ['Chop wood', 'Splits logs and sells them to passing boats.', 'Coins', 'Chopping wood'], search: ['Search the woods', 'Looks for anything of hers that’s still out there.', 'Coins and a chance of a memory', 'Searching the woods'],
+  work: ['Chop wood', 'Fells pine for walls, roofs and the fire.', 'Wood', 'Chopping wood', 'wood'], hunt: ['Hunt', 'Tracks elk through the pines. Meat to eat, hides to stay warm.', 'Food and hides', 'Out hunting', 'food'], quarry: ['Break stone', 'Splits rock at the foot of Rundle.', 'Stone', 'Breaking stone', 'stone'],
+  search: ['Search the woods', 'Looks for anything of hers that’s still out there.', 'Coins and a chance of a memory', 'Searching the woods', 'coins'], drill: ['Practise', 'Swings the axe until their arms shake.', 'A little muscle XP', 'Practising', 'XP'],
 };
 export const KEEPS = {
   coat: ['A torn coat lining', 'It still smells like her.', 'coat'], stick: ['A chewed stick', 'You’d know those teeth anywhere.', 'fetch'], handle: ['A gnawed axe handle', 'You were so angry. You’d give anything to be that angry again.', 'wood'], hook: ['A bone fish hook', 'She used to watch it go into the water.', 'lake'], bell: ['A small bell', 'You tied it on her the first winter, so you’d never lose her.', 'snow'], blanket: ['A scrap of blanket', 'Yours on one side. Hers on the other.', 'sleep'],
@@ -275,11 +286,11 @@ export const KEEPS = {
 const HR = 36e5, RAVENS = 12, craftNeed = l => 6 + l * 6;   // hours before the ravens come; hours of work from level l to l+1
 export const craft = (s, id) => { let h = s.craft[id], l = 1; while (l < 10 && h >= craftNeed(l)) { h -= craftNeed(l); l++; } return { l, f: l < 10 ? h / craftNeed(l) : 1, left: l < 10 ? craftNeed(l) - h : 0 }; };
 export const shiftHours = s => 8 + s.camp.fire * 2;
-// The fire in them: 0 to 3, one for each of the last 3 days (today included) with real movement in it. It cools when you stop, and one workout lights it again.
-export const heat = (s, d) => s.days.filter(e => e.d > d - 3 && e.d <= d && active(e)).length, heatK = h => 1 + h / 3;
-export const jobRate = (s, id, d) => ({ drill: 1.8, work: 5, search: 2 })[id] * (1 + (craft(s, id).l - 1) * .06) * heatK(heat(s, d));   // an hour's worth
+// Moving: 0 to 3, one for each of the last 3 days (today included) with real movement or a proper rest day in it.
+export const heat = (s, d) => s.days.filter(e => e.d > d - 3 && e.d <= d && (active(e) || e.rest)).length;
+export const jobRate = (s, id, now) => ({ drill: 1.6, work: 4, hunt: 2, quarry: 2.5, search: 3 })[id] * (1 + (craft(s, id).l - 1) * .06) * (1 + warmth(s, now).total / 100);   // an hour's worth
 export function jobNow(s, now) {
-  if (!s.job) return null; const j = s.job, cap = shiftHours(s), h = Math.min(cap, Math.max(0, (now - j.from) / HR) + j.boost), full = h >= cap - 1e-6, fullAt = Math.max(j.from + (cap - j.boost) * HR, j.at), ravens = fullAt + RAVENS * HR, over = Math.max(0, (now - ravens) / HR), keep = Math.max(.5, 1 - over / 48), rate = jobRate(s, j.id, dayOf(now));
+  if (!s.job) return null; const j = s.job, cap = shiftHours(s), h = Math.min(cap, Math.max(0, (now - j.from) / HR) + j.boost), full = h >= cap - 1e-6, fullAt = Math.max(j.from + (cap - j.boost) * HR, j.at), ravens = fullAt + RAVENS * HR, over = Math.max(0, (now - ravens) / HR), keep = Math.max(.5, 1 - over / 48), rate = jobRate(s, j.id, now);
   return { id: j.id, h, cap, f: h / cap, full, left: Math.max(0, cap - h), ravens: full ? Math.max(0, (ravens - now) / HR) : null, lost: 1 - keep, amount: h * rate * keep, whole: h * rate, rate };
 }
 export function startJob(s, id, now) { if (!JOBS[id] || s.job) return false; s.job = { id, from: now, boost: 0, at: now }; return true; }
@@ -288,13 +299,61 @@ export function hurry(s, hours, now) { const j = s.job; if (!j) return 0; const 
 export function bringIn(s, now, r = Math.random) {   // empties the job, says what came of it
   const q = jobNow(s, now); if (!q || q.h < .05) { s.job = null; return null; } const id = q.id, l0 = craft(s, id).l, out = { id, h: q.h, lost: Math.round((q.whole - q.amount)), coins: 0, xp: 0, ups: [], hero: 0, item: null, keep: null }; s.job = null;
   if (id === 'drill') { const n = q.amount, ks = Object.keys(GROUPS), g = gain(s, Object.fromEntries(ks.map(k => [k, n / 7]))); Object.assign(out, { xp: n, ups: g.ups, hero: g.hero }); }
-  else { out.coins = Math.round(q.amount); s.coins += out.coins; }
+  else if (id === 'search') { out.coins = Math.round(q.amount); s.coins += out.coins; }
+  else { out.got = id === 'work' ? { wood: Math.round(q.amount) } : id === 'quarry' ? { stone: Math.round(q.amount) } : { food: Math.round(q.amount), hide: Math.round(q.amount * .4) }; stash(s, out.got); }
   if (id === 'search') { const left = Object.keys(KEEPS).filter(k => !s.keeps.includes(k)), p = q.f * (s.keeps.length ? .34 : 1.2); if (left.length && r() < p) { out.keep = left[Math.floor(r() * left.length)]; s.keeps.push(out.keep); } else if (r() < q.f * .12) { const pool = Object.keys(ITEMS).filter(k => ITEMS[k].r <= 1 && !s.items.includes(k)); if (pool.length) { out.item = pool[Math.floor(r() * pool.length)]; s.items.push(out.item); } } }
   s.craft[id] += q.h; const l1 = craft(s, id).l; out.level = l1 > l0 ? l1 : 0; return out;
 }
 // ---------- Walks ----------
 export const walkEvery = s => perk(s, 'path') ? 3 : 4;
 export function walkEnd(s, min, d, now) {
-  min = Math.max(0, Math.min(90, min)); const e = today(s, d), room = Math.max(0, 90 - e.walk), m = Math.min(min, room), finds = Math.floor(m / walkEvery(s)), g = gain(s, { stamina: m * 4, legs: m * .8 }); e.walk += m; const coins = Math.round(m * 2 + finds * 8); s.coins += coins; quest(s, 'walk', m, d); hurry(s, m / 12, now); return { min: m, finds, coins, ...g, chest: m >= 15 };
+  min = Math.max(0, Math.min(90, min)); const e = today(s, d), room = Math.max(0, 90 - e.walk), m = Math.min(min, room), finds = Math.floor(m / walkEvery(s)), g = gain(s, { stamina: m * 4, legs: m * .8 }); e.walk += m; const coins = Math.round(m * 2 + finds * 8); s.coins += coins; const got = { wood: finds * 2, stone: finds * 3, food: finds * 2 }; stash(s, got); quest(s, 'walk', m, d); hurry(s, m / 12, now); return { min: m, finds, coins, got, ...g, chest: m >= 15 };
 }
 export const LORE = ['A cairn with your family’s mark on it.', 'Wolf tracks, a day old. They turned back.', 'An old woman nods at you like she knows you.', 'Three ravens. One of them follows.', 'A sword hilt in the stream, rusted through.', 'Smoke on the far shore, where no one lives.', 'Someone has been repairing this path. No one knows who.', 'A carved face in a tree, smiling.', 'The wind drops. For a moment, everything is quiet.', 'A child’s wooden horse, left on a stone.', 'You can see your fire from here, very small.', 'Runes on a boulder: KEEP GOING.', 'A stranger raises a hand from the other hill.', 'The ground is warm here. Strange.', 'You remember a song and can’t place it.'];
+
+// ---------- Rest ----------
+// One workout a day, and never more than two days running. The day after that is for walking, building and fighting.
+export const ENOUGH = 3, GAP = 12;   // sets that make it a workout, and hours before the next one
+const trainedOn = (s, d) => { const e = s.days.find(x => x.d === d); return !!e && Object.values(e.sets).reduce((a, b) => a + b, 0) >= ENOUGH; };
+export const restDay = (s, d) => trainedOn(s, d - 1) && trainedOn(s, d - 2);
+export function resting(s, now) {   // null when it's fine to train, or why not and when it will be
+  const d = dayOf(now), why = trainedOn(s, d) ? 'done' : restDay(s, d) ? 'day' : s.done && now - s.done < GAP * HR && trainedOn(s, dayOf(s.done)) ? 'gap' : ''; if (!why) return null;
+  const bad = t => trainedOn(s, dayOf(t)) || restDay(s, dayOf(t)) || t - s.done < GAP * HR; let t = now; while (bad(t) && t < now + 96 * HR) t += .25 * HR; return { why, at: t, hours: (t - now) / HR, days: dayOf(t) - d };
+}
+// Resting is something you do, once a day. It feeds the next workout, more so in a comfortable home.
+export const restBonus = s => Math.min(.3, .1 + comfort(s.base) * .02);
+export function takeRest(s, now) { const d = dayOf(now); if (s.restedOn === d || !resting(s, now)) return null; s.restedOn = d; const e = today(s, d); if (!trainedOn(s, d)) e.rest = true; s.fresh = restBonus(s); const got = { wood: 6, food: 2 }; stash(s, got); return { bonus: s.fresh, got }; }
+
+// ---------- The promise ----------
+// "When you work out, I work out." Asked once after training. A kept promise is cut into the oath stone.
+export const NOTCH = 5; export function keepOath(s) { s.kept++; const gift = s.kept % NOTCH === 0; if (gift) s.owed = Math.max(s.owed, 1); return gift; }
+
+// ---------- Supplies, warmth and food ----------
+export const stash = (s, o) => { for (const [k, n] of Object.entries(o)) s.bag[k] = (s.bag[k] || 0) + n; };
+export const canPay = (s, cost) => Object.entries(cost).every(([k, n]) => s.bag[k] >= n), pay = (s, cost) => { if (!canPay(s, cost)) return false; for (const [k, n] of Object.entries(cost)) s.bag[k] -= n; return true; };
+export const LOG = 3, STEW = 5;   // hours a log burns, food in a stew
+export const fuelMax = s => 12 + s.camp.fire * 6;
+export const lit = (s, now) => s.fuel > now, fuelLeft = (s, now) => Math.max(0, (s.fuel - now) / HR);
+export function stoke(s, now, n = 1) { const room = Math.ceil((fuelMax(s) - fuelLeft(s, now)) / LOG - .05), k = Math.min(n, room, s.bag.wood); if (k < 1) return 0; s.bag.wood -= k; s.fuel = Math.min(now + fuelMax(s) * HR, Math.max(now, s.fuel) + k * LOG * HR); quest(s, 'fire', 1, dayOf(now)); return k; }
+export const warmth = (s, now) => { const fire = lit(s, now) ? 40 : 0, walls = shelter(s.base), move = Math.round(heat(s, dayOf(now)) * 25 / 3), total = fire + walls + move; return { fire, walls, move, total, word: total >= 80 ? 'Snug' : total >= 55 ? 'Warm' : total >= 30 ? 'Chilly' : 'Freezing' }; };
+export function eat(s, now) { if (s.fed > now || s.bag.food < STEW) return false; s.bag.food -= STEW; s.fed = now + 24 * HR; return true; }
+
+// ---------- Building ----------
+export const beatenCount = s => Math.floor(s.realm / N) * N + s.fell.length;   // fell holds everyone beaten this time round
+export const pieceOpen = (s, id) => beatenCount(s) >= PIECES[id].after;
+export const newPieces = n => Object.keys(PIECES).filter(k => PIECES[k].after === n);
+
+// ---------- The first days ----------
+// Small wins, close together, before anything is asked of you for long.
+export const STEPS = {
+  salvage: ['Search the ashes', 'Some of it didn’t burn.', { wood: 24, stone: 8 }], fire: ['Light the fire', 'Two logs will do.', { wood: 6 }], train: ['Do your first workout', 'Five minutes. It’s already picked.', { wood: 14 }], win: ['Win a fight', 'He’s smaller than he looks.', { wood: 10, food: 5 }],
+  shelter: ['Put a roof up', 'Four walls and something over your head.', { wood: 12, hide: 4 }], job: ['Send your Viking out', 'They work while you live your life.', { food: 4 }], bed: ['Build a bed', 'Better sleep, stronger tomorrow.', { stone: 12 }], peak: ['Take Tunnel Mountain', 'The first of ten.', { wood: 20, stone: 10 }],
+};
+const stepDone = (s, k, now) => ({ salvage: s.salvaged, fire: lit(s, now) || s.steps.includes('train'), train: s.days.some(e => Object.values(e.sets).some(Boolean)), win: s.slain > 0 || beatenCount(s) > 0, shelter: shelter(s.base) >= 10, job: !!s.job || Object.values(s.craft).some(Boolean), bed: s.base.some(b => b.p === 'bed'), peak: beatenCount(s) > 0 })[k];
+export const stepNow = s => Object.keys(STEPS).find(k => !s.steps.includes(k)) || null;
+export function stepClaim(s, now) { const out = []; for (const k of Object.keys(STEPS)) if (!s.steps.includes(k) && stepDone(s, k, now)) { s.steps.push(k); stash(s, STEPS[k][2]); out.push(k); } return out; }
+
+// ---------- Trials ----------
+// Any mountain you've taken can be climbed again: same enemy, back at your level. Finish with two thirds of your health for its star.
+export const trialNeed = (s, id) => Math.max(chapter(s).find(r => r.boss === id)?.need || 0, Math.round(power(s) * .92));
+export function trial(s, D) { const good = D.hp <= 0 && D.me >= D.meMax * .66, first = good && !s.stars.includes(D.foe.id); if (first) { s.stars.push(D.foe.id); s.coins += 150; stash(s, { stone: 40, wood: 40 }); } return { good, first }; }
