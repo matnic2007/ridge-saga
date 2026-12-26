@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Animation gallery (dev only)</title><link rel="stylesheet" href="style.css">
+<style>#g{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;font-size:13px}#g svg{width:100%;display:block;height:auto}.demo{background:#0c2422;position:static!important}</style><div id="g"></div>
+<script src="game.js"></script><script src="art.js"></script><script src="figure.js"></script><script>
+const h=location.hash,foes=Object.keys(Art.FOES);
+if(h!=='#work'){Object.assign(Figure.look,{cloak:h!=='#fight0',helm:h!=='#fight0',weapon:h==='#fight0'?'club':'warhammer'})}
+const bg={chop:'forest',saw:'forest',topple:'forest',stump:'forest',logs:'forest',scout:'trail',tread:'ridge',creep:'ridge',oars:'fen'};
+const fights=Object.keys(Figure.ACTS).filter(a=>Figure.ACTS[a].fight);
+g.innerHTML=h==='#demo'?Object.keys(Figure.DEMOS).map(id=>`<div>${Art.demo({id,label:id,kit:id==='swing'?'kettlebell':'dumbbell',pair:1})}${id}</div>`).join('')
+:h.startsWith('#fight')?foes.map((f,i)=>`<div>${Art.stage({act:fights[i%fights.length],foe:f,bg:['quarry','fen','ridge'][Math.floor(i/4)]})}${fights[i%fights.length]} / ${f}</div>`).join('')
++[0,1,2].map(r=>`<div>${Art.camp({realm:r,bg:['quarry','fen','ridge'][r],boss:['keeper','serpent','jotun'][r],clear:[.3,.7,1][r],act:'hammer',kills:r*3,place:'',bossName:''})}</div>`).join('')
+:Object.keys(Figure.ACTS).filter(a=>!fights.includes(a)).map(act=>`<div>${Art.stage({act,bg:bg[act]||'quarry',heap:3})}${act}</div>`).join('');
+Figure.mount(document.body)</script>
