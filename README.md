@@ -4,9 +4,9 @@ You lift, and your Viking lifts with you. Every rep makes you both stronger. A h
 
 **Play:** https://matnic2007.github.io/ridge-saga/
 
-Plain HTML, CSS and JavaScript with no build step. 3D by [three.js](https://threejs.org) (MIT, in `vendor/`). Progress is saved on your device only.
+Plain HTML, CSS and JavaScript with no build step. 3D by [three.js](https://threejs.org) (MIT, in `vendor/`). Bodies, faces and hair are built from [MakeHuman](http://www.makehumancommunity.org) assets (CC0, in `models/`). Progress is saved on your device only.
 
-- `body.js` and `hero.js` build the characters, `moves.js` animates the exercises, `world.js` has the places and monsters, `game.js` has the rules, `app.js` has the screens.
+- `people.js` shapes the bodies and cuts the clothes, `hero.js` dresses and poses the characters, `moves.js` animates the exercises, `world.js` has the places and monsters, `game.js` has the rules, `app.js` has the screens.
 - Add `#sandbox` to the address for a separate test save that can skip days.
 - Run the rule tests with `node game.test.js`.
 
