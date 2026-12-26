@@ -34,26 +34,32 @@ export const DYEABLE = { top: 'topC', legs: 'legsC', cloak: 'cloakC' };
 const itemPower = r => [3, 7, 13, 22][r];
 
 export const PERKS = {
-  last: ['Might', 'Last Stand', 'The final 3 reps of every set give double XP.', 2], heavy: ['Might', 'Heavy Hands', 'Your strikes hit 25% harder.', 4], titan: ['Might', 'Titan Blood', 'All muscle XP is up 15%.', 9], chain: ['Might', 'Battle Rhythm', 'Three perfect strikes in a row stagger the enemy for bonus damage.', 13],
+  last: ['Might', 'Last Stand', 'The final 3 reps of every set give double XP.', 2], heavy: ['Might', 'Heavy Hands', 'Your attacks hit 25% harder.', 4], titan: ['Might', 'Titan Blood', 'All muscle XP is up 15%.', 9], chain: ['Might', 'Battle Rhythm', 'A third perfect timing in a row hits 60% harder and stuns.', 13],
   small: ['Grit', 'Small Fires', '5-minute workouts give 50% more XP. For the hard days.', 2], rest: ['Grit', 'Deep Rest', 'Rested muscles earn even more: +50% instead of +25%.', 5], wind: ['Grit', 'Second Wind', 'After your 8th set, every set gives 30% more XP.', 8], back: ['Grit', 'Homecoming', 'Coming back after 3 or more days away starts with a free chest.', 12],
   eye: ['Fortune', 'Raven’s Eye', 'Better odds of rare loot in every chest.', 3], path: ['Fortune', 'Pathfinder', 'Walks turn up finds more often.', 3], haggle: ['Fortune', 'Silver Tongue', 'Everything in the shop costs 25% less.', 7], four: ['Fortune', 'Greedy Hands', 'Chests show 4 cards instead of 3.', 11],
 };
 export const CAMP = { fire: ['Fire pit', [80, 220]], rack: ['Weight rack', [60, 180, 400]], banner: ['Banners', [90, 260]], house: ['Your home', [250, 900]], boat: ['Longship', [600]], statue: ['Statue of you', [1500]] };
 
 export const REALMS = [
-  { place: 'fjord', name: 'The Quiet Fjord', foes: ['raider', 'draugr'], kills: 3, boss: 'keeper', need: 95, line: 'Something has been stealing the light from the coast.' },
-  { place: 'fen', name: 'The Drowned Fen', foes: ['bogman', 'troll', 'draugr'], kills: 5, boss: 'mireking', need: 190, line: 'The drums under the water never stop.' },
-  { place: 'ridge', name: 'The Frozen Ridge', foes: ['icedraugr', 'raider', 'troll'], kills: 6, boss: 'hrimgar', need: 300, line: 'No one who climbs it comes down in summer.' },
-  { place: 'ember', name: 'The Ember Halls', foes: ['emberman', 'draugr', 'troll'], kills: 7, boss: 'surtr', need: 430, line: 'The mountain has a heartbeat.' },
+  { place: 'fjord', name: 'The Quiet Fjord', foes: ['raider', 'draugr'], kills: 2, boss: 'keeper', need: 95, line: 'Something has been stealing the light from the coast.' },
+  { place: 'fen', name: 'The Drowned Fen', foes: ['bogman', 'troll', 'draugr'], kills: 3, boss: 'mireking', need: 190, line: 'The drums under the water never stop.' },
+  { place: 'ridge', name: 'The Frozen Ridge', foes: ['icedraugr', 'raider', 'troll'], kills: 4, boss: 'hrimgar', need: 300, line: 'No one who climbs it comes down in summer.' },
+  { place: 'ember', name: 'The Ember Halls', foes: ['emberman', 'draugr', 'troll'], kills: 5, boss: 'surtr', need: 430, line: 'The mountain has a heartbeat.' },
 ];
-export const FOE = { raider: ['Wolf Raider', 9], draugr: ['Draugr', 9], troll: ['Fen Troll', 14], bogman: ['Bog Walker', 11], icedraugr: ['Ice Draugr', 12], emberman: ['Ember Guard', 14], keeper: ['The Stone Keeper', 24], mireking: ['Grum, the Mire King', 30], hrimgar: ['Hrimgar, the Winter King', 38], surtr: ['Surtr, Lord of Embers', 46] };
+// name, health, damage, and the ways it attacks. Each swing is [seconds until it lands, how hard].
+export const FOE = {
+  raider: ['Wolf Raider', 120, 20, [[[1, 1]], [[.8, .8]], [[1.15, 1.2]]]], draugr: ['Draugr', 125, 20, [[[1.3, 1.1]], [[.95, .9]]]], troll: ['Fen Troll', 135, 22, [[[1.4, 1.3]], [[1.1, .9]]]],
+  bogman: ['Bog Walker', 130, 21, [[[1.1, 1]], [[1, .55], [.75, .6]]]], icedraugr: ['Ice Draugr', 135, 22, [[[1.25, 1.1]], [[.75, .85]]]], emberman: ['Ember Guard', 140, 22, [[[1, 1]], [[.95, .6], [.8, .6]]]],
+  keeper: ['The Stone Keeper', 165, 21, [[[1.4, 1.3]], [[1.1, 1]], [[1.2, .6], [.9, .6]]]], mireking: ['Grum, the Mire King', 175, 22, [[[1.3, 1.3]], [[1, .6], [.8, .6]], [[.9, 1]]]],
+  hrimgar: ['Hrimgar, the Winter King', 185, 22, [[[1.2, 1.2]], [[.8, .9]], [[1, .6], [.75, .7]]]], surtr: ['Surtr, Lord of Embers', 195, 22, [[[1.1, 1.2]], [[.9, .55], [.75, .55], [.75, .6]], [[.75, 1]]]],
+};
 export const BOSS_LINE = { keeper: ['A mountain that learned to hate.', 'The stone splits. The light runs back out to sea.'], mireking: ['He has eaten three kings and kept one crown.', 'The drums stop. For the first time in years, frogs.'], hrimgar: ['Sixty winters on the same throne.', 'He bows his head. Behind him, the snow begins to melt.'], surtr: ['He was old when the sun was young.', 'The halls go dark, then warm. Your name will be sung here.'] };
 export const TWISTS = [
-  ['Blood Moon', 'Every strike hits harder, and so do your rewards: +20% coins.', { coin: 1.2, dmg: 1.2 }], ['Arm Day at the Gates', 'Arm and shoulder reps give 50% more XP.', { group: ['arms', 'shoulders'] }], ['Earthshaker', 'Leg and glute reps give 50% more XP.', { group: ['legs', 'glutes'] }], ['War Drums', 'Hit 5 perfect strikes for an extra 40 coins.', { perfect: 5 }],
+  ['Blood Moon', 'Your attacks hit 20% harder today.', { dmg: 1.2 }], ['Arm Day at the Gates', 'Arm and shoulder reps give 50% more XP.', { group: ['arms', 'shoulders'] }], ['Earthshaker', 'Leg and glute reps give 50% more XP.', { group: ['legs', 'glutes'] }], ['War Drums', 'Get 5 perfect timings in the fight for 40 extra coins.', { perfect: 5 }],
   ['Iron Heart', 'Core and back reps give 50% more XP.', { group: ['core', 'back'] }], ['Golden Fog', 'Chests have better odds today.', { luck: 1 }], ['Berserk', 'The last 3 reps of every set give double XP.', { last: 1 }], ['Shield Wall', 'Chest and shoulder reps give 50% more XP.', { group: ['chest', 'shoulders'] }],
 ];
 export const QUESTS = {
-  any: ['Finish any workout', 1, 40], twelve: ['Finish 8 sets in one day', 8, 60], walk: ['Walk for 10 minutes', 10, 50], perfect: ['Land 6 perfect strikes', 6, 40], legs: ['Do 2 sets for legs or hips', 2, 45], upper: ['Do 3 sets of push, pull or arms', 3, 45], core: ['Do 2 sets for core or carries', 2, 40], two: ['Do an exercise you haven’t done this week', 1, 45],
+  any: ['Finish any workout', 1, 40], twelve: ['Finish 8 sets in one day', 8, 60], walk: ['Walk for 10 minutes', 10, 50], perfect: ['Get 6 perfect timings', 6, 40], legs: ['Do 2 sets for legs or hips', 2, 45], upper: ['Do 3 sets of push, pull or arms', 3, 45], core: ['Do 2 sets for core or carries', 2, 40], two: ['Do an exercise you haven’t done this week', 1, 45],
 };
 
 export const SIZES = { lb: { dumbbell: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50], kettlebell: [10, 15, 18, 20, 26, 30, 35, 44, 53] }, kg: { dumbbell: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24], kettlebell: [4, 6, 8, 10, 12, 16, 20, 24, 28] } };
@@ -61,9 +67,9 @@ const zero = o => Object.fromEntries(Object.keys(o).map(k => [k, 0]));
 
 export const fresh = now => ({
   v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
-  worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 0, legs: 7, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), coins: 0, perks: [], camp: zero(CAMP),
+  worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 0, legs: 5, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), coins: 0, perks: [], camp: zero(CAMP),
   kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
-  realm: 0, slain: 0, wound: 0, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
+  realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
 });
 
 // Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
@@ -76,7 +82,7 @@ export function clean(raw, now) {
   s.xp = num(raw.xp, 0, 1e7, 0); for (const k of Object.keys(s.mus)) s.mus[k] = num(raw.mus?.[k], 0, 1e6, 0); s.coins = int(raw.coins, 0, 1e7, 0); s.perks = list(raw.perks, k => has(PERKS, k)); for (const k of Object.keys(CAMP)) s.camp[k] = int(raw.camp?.[k], 0, CAMP[k][1].length, 0);
   s.kinds = list(raw.kinds, k => k === 'dumbbell' || k === 'kettlebell'); s.unit = raw.unit === 'kg' ? 'kg' : 'lb'; for (const u of ['lb', 'kg']) for (const k of ['dumbbell', 'kettlebell']) s.weights[u][k] = list(raw.weights?.[u]?.[k], n => Number.isFinite(n) && n > 0 && n <= 200, 30).sort((a, b) => a - b);
   s.pair = !!raw.pair; s.swings = !!raw.swings; for (const id of Object.keys(MOVES)) { if (has(raw.pick || {}, id)) s.pick[id] = int(raw.pick[id], 0, 60, 0); if (has(raw.reps || {}, id)) s.reps[id] = int(raw.reps[id], 3, 90, MOVES[id].n || MOVES[id].s); if (raw.easy?.[id]) s.easy[id] = true; const h = raw.hist?.[id]; if (h) s.hist[id] = { sets: int(h.sets, 0, 1e6, 0), best: num(h.best, 0, 200, 0), unit: h.unit === 'kg' ? 'kg' : 'lb', day: int(h.day, 0, 1e6, 0) }; }
-  s.ban = list(raw.ban, k => has(MOVES, k)); s.realm = int(raw.realm, 0, 9999, 0); s.slain = int(raw.slain, 0, 9999, 0); s.wound = num(raw.wound, 0, 999, 0); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
+  s.ban = list(raw.ban, k => has(MOVES, k)); s.realm = int(raw.realm, 0, 9999, 0); s.slain = int(raw.slain, 0, 9999, 0); for (const k of Object.keys(FOE)) if (raw.wounds?.[k] > 0) s.wounds[k] = num(raw.wounds[k], 0, 999, 0); if (raw.wound > 0) s.wounds[realm(s).boss] = num(raw.wound * 4, 0, 60, 0); s.ready = readyOk(raw.ready); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
   s.days = (Array.isArray(raw.days) ? raw.days : []).filter(d => Number.isInteger(d?.d)).slice(-400).map(d => ({ d: d.d, sets: Object.fromEntries(Object.keys(PATS).map(k => [k, int(d.sets?.[k], 0, 99, 0)])), min: num(d.min, 0, 999, 0), walk: num(d.walk, 0, 999, 0), xp: num(d.xp, 0, 1e6, 0), feel: ['Fun', 'Fine', 'A chore'].includes(d.feel) ? d.feel : '', opens: int(d.opens, 0, 999, 0), hurt: int(d.hurt, 0, 99, 0) }));
   for (const k of Object.keys(GROUPS)) if (Number.isFinite(raw.trained?.[k])) s.trained[k] = raw.trained[k];
   const q = raw.quests; if (q && Number.isInteger(q.day)) { s.quests = { day: q.day, ids: list(q.ids, k => has(QUESTS, k), 3), at: {}, paid: list(q.paid, k => has(QUESTS, k)) }; for (const k of s.quests.ids) s.quests.at[k] = num(q.at?.[k], 0, 999, 0); }
@@ -107,8 +113,8 @@ export const weekDays = (s, d) => s.days.filter(e => weekOf(e.d) === weekOf(d) &
 export const weekSets = (s, d) => { const o = zero(PATS); for (const e of s.days) if (e.d > d - 7) for (const k in o) o[k] += e.sets[k]; return o; };
 export const rested = (s, g, t) => s.trained[g] != null && t - s.trained[g] > 40 * 36e5;
 export const realm = s => { const i = Math.min(3, s.realm), r = s.realm < 4 ? REALMS[i] : REALMS[s.realm % 4], again = Math.floor(s.realm / 4); return { ...r, again, name: r.name + (again ? ' ' + 'I'.repeat(Math.min(3, again + 1)) : ''), need: again ? 430 + 120 * (s.realm - 3) : r.need, kills: r.kills }; };
-export const foeAt = (s, n = 0) => { const r = realm(s), id = r.foes[(s.slain + n + s.spin) % r.foes.length]; return { id, name: (r.again ? 'Elder ' : '') + FOE[id][0], hp: FOE[id][1] + r.again * 3 }; };
-export const bossOf = s => { const r = realm(s); return { id: r.boss, name: FOE[r.boss][0] + (r.again ? ', risen' : ''), hp: FOE[r.boss][1] + r.again * 8, need: r.need, line: BOSS_LINE[r.boss][0], win: BOSS_LINE[r.boss][1] }; };
+export const foeAt = (s, n = 0) => { const r = realm(s), id = r.foes[(s.slain + n + s.spin) % r.foes.length]; return { id, name: (r.again ? 'Elder ' : '') + FOE[id][0], hp: FOE[id][1] + r.again * 8 }; };
+export const bossOf = s => { const r = realm(s); return { id: r.boss, name: FOE[r.boss][0] + (r.again ? ', risen' : ''), hp: FOE[r.boss][1] + r.again * 10, need: r.need, line: BOSS_LINE[r.boss][0], win: BOSS_LINE[r.boss][1] }; };
 export const bossOpen = s => s.slain >= realm(s).kills && power(s) >= realm(s).need;
 export const twist = (s, d) => { const t = TWISTS[(Math.floor(rng(d)() * TWISTS.length) + s.spin) % TWISTS.length]; return { name: t[0], text: t[1], ...t[2] }; };
 
@@ -168,7 +174,36 @@ export function chest(s, o = {}, r = Math.random) {
 export const take = (s, c) => { if (c.item) { if (!s.items.includes(c.item)) s.items.push(c.item); } else s.coins += c.coins; };
 export function shop(s, d) { const r = rng(d * 31 + 7), ids = Object.keys(ITEMS).filter(k => ITEMS[k].r > 0 || !['club', 'tank', 'trews', 'shoes'].includes(k)), out = []; while (out.length < 4 && ids.length) out.push(ids.splice(Math.floor(r() * ids.length), 1)[0]); return out.map(id => ({ id, cost: Math.round(RARITY[ITEMS[id].r][2] * (perk(s, 'haggle') ? .75 : 1)) })); }
 
-export function slay(s, foe, boss) { s.coins += boss ? 200 : 25; if (boss) { s.realm++; s.slain = 0; s.wound = 0; s.bosses++; } else s.slain++; }
+export function slay(s, foe, boss) { s.coins += boss ? 200 : 25; delete s.wounds[foe.id]; if (boss) { s.realm++; s.slain = 0; s.wounds = {}; s.bosses++; } else s.slain++; }
+
+// ---------- The fight ----------
+// Training fills these. Each set stores one attack, up to three of a kind; anything past that sharpens all of them.
+export const CHARGES = { heavy: ['Heavy blow', 'Big damage', ['squat', 'hinge']], swift: ['Swift cut', 'Hits and stuns', ['push', 'pull', 'arms']], shield: ['Shield bash', 'Heals, stops next hit', ['core', 'carry']] };
+export const noCharges = () => ({ heavy: 0, swift: 0, shield: 0, edge: 0 });
+export const chargeOf = pat => Object.keys(CHARGES).find(k => CHARGES[k][2].includes(pat));
+export const sharpen = (c, v) => { c.edge = Math.min(.35, c.edge + v); };
+export function charge(c, pat) { const k = chargeOf(pat); if (c[k] < 3) c[k]++; else sharpen(c, .04); return k; }
+function readyOk(x) { if (!x || typeof x !== 'object') return null; const o = noCharges(); for (const k of Object.keys(CHARGES)) o[k] = Number.isInteger(x[k]) ? Math.min(3, Math.max(0, x[k])) : 0; o.edge = Number.isFinite(x.edge) ? Math.min(.35, Math.max(0, x.edge)) : 0; o.boss = !!x.boss; return o; }
+export const health = s => 100 + Math.min(40, (muscle(s.mus.stamina).l - 1) * 3);   // walks make you harder to beat
+export const TURN = 8;   // seconds to pick an attack
+export function duel(s, c, boss, tw = {}) {
+  const foe = boss ? bossOf(s) : foeAt(s), F = FOE[foe.id], want = boss ? foe.need : s.realm ? realm({ ...s, realm: s.realm - 1 }).need : 24, edge = Math.max(.9, Math.min(1.35, Math.sqrt(power(s) / want))), me = health(s), stored = c.heavy + c.swift + c.shield, max = Math.round(foe.hp * (1 + Math.max(0, stored - 4) * (boss ? .03 : .07)));   // more attacks stored, tougher enemy, so long workouts still get a real fight
+  return { foe, boss, max, hp: Math.max(max * .4, max - (s.wounds[foe.id] || 0)), me, meMax: me, atk: F[2], ways: F[3], turn: 0, c: { ...c }, dmg: edge * (1 + c.edge) * (perk(s, 'heavy') ? 1.25 : 1) * (tw.dmg || 1), chain: perk(s, 'chain'), row: 0, perfect: 0, guard: false, stun: false };
+}
+const HIT = { jab: 9, heavy: 25, swift: 15, shield: 9 };
+const mark = (D, q) => { if (q === 3) { D.perfect++; D.row++; } else D.row = 0; };
+// q is timing: 0 missed, 1 clumsy, 2 good, 3 perfect. A missed attack does nothing.
+export function attack(D, kind, q) {
+  if (kind !== 'jab') { if (!(D.c[kind] > 0)) kind = 'jab'; else D.c[kind]--; } mark(D, q); let dmg = HIT[kind] * [0, .55, 1, 1.35][q] * D.dmg, stun = kind === 'swift' && q > 1, heal = 0;
+  if (D.chain && q === 3 && D.row % 3 === 0) { dmg *= 1.6; stun = true; } if (kind === 'shield' && q) { heal = Math.min(D.meMax - D.me, 15); D.me += heal; D.guard = true; }
+  D.hp = Math.max(0, D.hp - dmg); D.stun = stun; return { kind, dmg, stun, heal, dead: D.hp <= 0 };
+}
+export function foeTurn(D, r = Math.random) { if (D.stun) { D.stun = false; return null; } D.turn++; return D.ways[Math.floor(r() * D.ways.length)]; }
+export function defend(D, hard, q) {   // a perfect block costs nothing and hits back
+  if (D.guard) { D.guard = false; return { dmg: 0, back: 0, saved: true, dead: false }; } mark(D, q); const dmg = D.atk * hard * [1, .65, .35, 0][q], back = q === 3 ? 6 * D.dmg : 0; D.me = Math.max(0, D.me - dmg); D.hp = Math.max(0, D.hp - back); return { dmg, back, saved: false, dead: D.me <= 0 };
+}
+// Losing costs the win, never the workout. The enemy keeps most of its wounds for next time.
+export function lose(s, D) { s.wounds[D.foe.id] = Math.min(D.max * .6, D.max - D.hp); }
 // ---------- Walks ----------
 export const walkEvery = s => perk(s, 'path') ? 3 : 4;
 export function walkEnd(s, min, d, now) {

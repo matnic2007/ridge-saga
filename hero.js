@@ -13,14 +13,14 @@ export const LOOKS = {
 };
 
 // ---------- Materials with a glow that lights up whichever muscles are working ----------
-function mat(color, o, glow) {
+function mat(color, o, glow, k = .6) {
   const m = new T.MeshStandardMaterial({ color, roughness: .72, metalness: 0, ...o });
   if (glow) m.onBeforeCompile = s => {
     s.uniforms.uGlow = glow;
     s.vertexShader = 'attribute float mg;uniform float uGlow[8];varying float vGl;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGl=uGlow[int(mg+.5)];');
-    s.fragmentShader = 'varying float vGl;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.36,.08)*vGl;');
+    s.fragmentShader = 'varying float vGl;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.36,.08)*vGl*' + k.toFixed(2) + ';');
   };
-  if (glow) m.customProgramCacheKey = () => 'glow';
+  if (glow) m.customProgramCacheKey = () => 'glow' + k;
   return m;
 }
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
@@ -96,9 +96,10 @@ export class Hero {
   // o: dims, muscle, frame, look {skin, hair, hairColor, beard, face, paint, eye}, wear {top, topC, legs, legsC, boots, bracers, belt, helm, helmC, pads, cloak, cloakC, weapon, weaponC}, extra(hero)
   build(o) {
     this.o = o; const d = { ...HERO, ...o.dims }, m = { ...zero(), ...o.muscle }, f = o.frame || 0, L = o.look || {}, W = o.wear || {}, j0 = joints(d), H = j0.hipY, C = [];
-    const legs = { shorts: [.62, .01], trousers: [.17, .012], baggy: [.2, .02] }[W.legs]; if (legs) C.push({ id: 'legs', t: legs[1], from: legs[0] * H, to: H + .085, rough: W.legs === 'baggy' ? .02 : 0 });
-    const top = { band: { from: H + .3 * d.torso, neck: .43 }, tank: { from: H - .03, neck: .47 }, tunic: { from: H - .06, neck: .5, sleeve: .16 }, long: { from: H - .06, neck: .52, sleeve: .47 }, fur: { from: H + .02, neck: .5, rough: .05, t: .012 }, mail: { from: H - .09, neck: .52, sleeve: .2, t: .016 } }[W.top || (f > .5 ? 'band' : '')]; if (top) C.push({ id: 'top', t: .013, ...top });
-    if (W.belt !== 0) C.push({ id: 'belt', t: .026, from: H + .045, to: H + .1 });
+    const under = !o.bare, lk = W.legs || (under ? 'under' : ''), tk = W.top || (under ? 'under' : '');   // nobody is ever undressed: linens stay on under everything
+    const legs = { under: [.5, .014], shorts: [.5, .02], trousers: [.17, .02], baggy: [.2, .03] }[lk]; if (legs) C.push({ id: 'legs', t: legs[1], from: legs[0] * H, to: H + .085, rough: lk === 'baggy' ? .022 : .008 });
+    const top = { under: { from: H - .02, neck: .53, sleeve: .1 }, tank: { from: H - .13, neck: .54, sleeve: .07 }, tunic: { from: H - .14, neck: .55, sleeve: .19 }, long: { from: H - .15, neck: .56, sleeve: .47 }, fur: { from: H - .05, neck: .54, rough: .05, t: .014 }, mail: { from: H - .15, neck: .55, sleeve: .22, t: .018 } }[tk]; if (top) C.push({ id: 'top', t: .015, hang: 0, ...top });
+    if (W.belt !== 0) C.push({ id: 'belt', t: .026, from: H + .045, to: H + .1, ...(top && { hang: .011 }) });
     if (W.boots) C.push({ id: 'boots', t: .015, from: -.1, to: W.boots === 'high' ? H * .47 : H * .3, rough: W.boots === 'fur' ? .035 : 0 });
     if (W.bracers) C.push({ id: 'bracers', zone: 'arm', t: .013, from: .33, to: .5 }); else if (o.wraps !== 0) C.push({ id: 'wraps', zone: 'arm', t: .006, from: .47, to: .57 });
     const r = sculpt(d, m, f, C, o.h); this.j = r.joints; this.d = d;
@@ -107,8 +108,8 @@ export class Hero {
     const skel = new T.Skeleton(this.bones, BONES.map(n => new T.Matrix4().makeTranslation(...this.j.rest[n].clone().negate().toArray())));
     const skinColor = L.skinHex || SKINS[L.skin ?? 1], put = (g, material) => { const s = new T.SkinnedMesh(g, material); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; this.group.add(s); s.bind(skel, new T.Matrix4()); this.skins.push(s); return s; };
     const skinM = mat(skinColor, { roughness: .62, flatShading: !!o.flat, ...o.skinMat }, this.glow); put(r.body, skinM);
-    const cloth = { legs: [W.legsC || '#4a4038', { roughness: .95 }], top: [W.topC || '#8c3b2e', W.top === 'mail' ? { roughness: .42, metalness: .75 } : { roughness: .93 }], belt: [W.beltC || '#33241a', { roughness: .6 }], boots: [W.bootsC || '#3c2a1d', { roughness: .8 }], bracers: [W.bracersC || '#4b3222', W.bracers === 'steel' ? { roughness: .35, metalness: .8 } : { roughness: .7 }], wraps: ['#d6cbb5', { roughness: 1 }] };
-    for (const [id, g] of Object.entries(r.clothes)) put(g, mat(cloth[id][0], { ...cloth[id][1], side: T.DoubleSide }, this.glow));
+    const cloth = { legs: [lk === 'under' ? '#a79b83' : W.legsC || '#4a4038', { roughness: .95 }], top: [tk === 'under' ? '#cdc1a6' : W.topC || '#8c3b2e', W.top === 'mail' ? { roughness: .42, metalness: .75 } : { roughness: .93 }], belt: [W.beltC || '#33241a', { roughness: .6 }], boots: [W.bootsC || '#3c2a1d', { roughness: .8 }], bracers: [W.bracersC || '#4b3222', W.bracers === 'steel' ? { roughness: .35, metalness: .8 } : { roughness: .7 }], wraps: ['#d6cbb5', { roughness: 1 }] };
+    for (const [id, g] of Object.entries(r.clothes)) put(g, mat(cloth[id][0], { ...cloth[id][1], side: T.DoubleSide }, this.glow, .16));   // cloth only warms a little, or it reads as bare skin
     // head
     const head = new T.Group(); head.scale.setScalar(d.head * 1.06); this.b.head.add(head); this.worn.push(head); this.headG = head;
     if (!o.noFace) {

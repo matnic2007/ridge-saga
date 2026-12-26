@@ -40,18 +40,18 @@ const sheet = (html, cls = '') => `<section class="sheet ${cls}">${html}</sectio
 // ---------- Screens ----------
 let mins = 15, bossMode = true, made = 0, last = null, cards = null, picked = -1, lookTab = 'body', moveId = 'squat';
 const S = {
-  title: () => sheet(`<h1 class="logo">Ridge Saga</h1><p>You lift. They lift. Every rep makes your Viking stronger, and you with them.</p><button class="go" data-a="make">Make your Viking</button><p class="fine">If you have an injury or a health condition, check with a professional first. Stop anything that hurts.</p>`, 'clear'),
+  title: () => sheet(`<h1 class="logo">Ridge Saga</h1><p>You train. Your Viking trains with you. Then you take what you built into battle.</p><button class="go" data-a="make">Make your Viking</button><p class="fine">If you have an injury or a health condition, check with a professional first. Stop anything that hurts.</p>`, 'clear'),
   make: () => sheet(`<div class="row"><h2>Make them yours</h2><button class="lite" data-a="random">Surprise me</button></div>${lookPanel()}<button class="go" data-a="next">Next</button>`, 'tall'),
   kit: () => sheet(`<h2>What can you lift?</h2><div class="chips">${chip('kind', 'dumbbell', s.kinds.includes('dumbbell'), 'Dumbbells')}${chip('kind', 'kettlebell', s.kinds.includes('kettlebell'), 'Kettlebells')}${seg('unit', [['lb', 'lb'], ['kg', 'kg']], s.unit)}</div>
     ${s.kinds.map(k => { const mine = s.weights[s.unit][k], all = [...new Set([...G.SIZES[s.unit][k], ...mine])].sort((a, b) => a - b); return `<h3>${k === 'dumbbell' ? 'Dumbbell' : 'Kettlebell'} sizes you own</h3><div class="chips">${all.map(w => chip('size', k + ':' + w, mine.includes(w), w)).join('')}<input id="add-${k}" type="number" inputmode="decimal" min="1" max="200" placeholder="Other" aria-label="Other ${k} size"></div>${k === 'dumbbell' ? chip('flag', 'pair', s.pair, 'I have two of each') : chip('flag', 'swings', s.swings, 'I know how to do swings')}`; }).join('')}
     ${s.kinds.length ? '' : '<p>Nothing? No problem. You’ll get bodyweight moves, and a loaded backpack counts as a weight.</p>'}<label class="field">Your Viking’s name<input id="name" maxlength="16" autocomplete="off" placeholder="Name"></label><button class="go" data-a="kitdone">${s.made ? 'Save' : 'Begin'}</button>`, 'tall'),
   home() {
     const d = today(), r = G.realm(s), b = G.bossOf(s), f = G.foeAt(s), tw = G.twist(s, d), open = G.bossOpen(s), q = G.quests(s, d), left = r.kills - s.slain, pw = G.power(s), wk = G.weekDays(s, d), tired = G.full(s, d);
-    return top() + (s.owed ? '' : `<aside class="quests">${q.map(x => `<div class="${x.paid ? 'paid' : ''}"><span>${x.text}</span>${x.paid ? '<b>Done</b>' : `<b>${Math.floor(x.at)}/${x.of}</b>`}${bar(x.at / x.of)}</div>`).join('')}<div class="${wk >= s.goal ? 'paid' : ''}"><span>Active days this week</span><b>${wk}/${s.goal}</b>${bar(wk / s.goal)}</div></aside>`)
-      + sheet(`${s.owed ? '<button class="go gold" data-a="openowed">Open your chest</button>' : ''}<p class="where">${r.name}</p>
-      <h1>${open && bossMode ? b.name : f.name}</h1><p>${open && bossMode ? b.line + (s.wound ? ' Still wounded from last time.' : '') : left > 0 ? `${left} more ${left === 1 ? 'fight' : 'fights'} until <b>${b.name}</b>` + (pw < b.need ? `, and ${b.need - pw} more Power` : '') : pw < b.need ? `<b>${b.name}</b> needs ${b.need} Power. You have ${pw}.` : 'The path to the boss is open.'}</p>
+    return top() + (s.owed || s.ready ? '' : `<aside class="quests">${q.map(x => `<div class="${x.paid ? 'paid' : ''}"><span>${x.text}</span>${x.paid ? '<b>Done</b>' : `<b>${Math.floor(x.at)}/${x.of}</b>`}${bar(x.at / x.of)}</div>`).join('')}<div class="${wk >= s.goal ? 'paid' : ''}"><span>Active days this week</span><b>${wk}/${s.goal}</b>${bar(wk / s.goal)}</div></aside>`)
+      + sheet(`${s.owed ? '<button class="go gold" data-a="openowed">Open your chest</button>' : s.ready ? `<button class="go gold" data-a="rejoin">Fight ${upNext().foe.name} now</button>` : ''}<p class="where">${r.name}</p>
+      <h1>${open && bossMode ? b.name : f.name}</h1><p>${open && bossMode ? b.line + (s.wounds[b.id] ? ' Still wounded from last time.' : '') : left > 0 ? `${left} more ${left === 1 ? 'win' : 'wins'} until <b>${b.name}</b>` + (pw < b.need ? `, and ${b.need - pw} more Power` : '') : pw < b.need ? `<b>${b.name}</b> needs ${b.need} Power. You have ${pw}.` : 'The path to the boss is open.'}</p>
       ${tired ? '<p class="twist"><b>You’re done for today.</b> Muscles grow while you rest. Extra sets now give very little, so dress up, spend your coins, and come back tomorrow.</p>' : `<p class="twist"><b>${tw.name}.</b> ${tw.text}</p>`}
-      ${seg('mins', [[5, '5 min'], [15, '15 min'], [25, '25 min']], mins)}<button class="go" data-a="fight">${open && bossMode ? 'Face the boss' : 'Fight'}</button>
+      ${seg('mins', [[5, '5 min'], [15, '15 min'], [25, '25 min']], mins)}<button class="go" data-a="fight">${open && bossMode ? 'Train for the boss' : 'Train, then fight'}</button>
       <div class="trio"><button data-a="go" data-v="walk">${s.walk ? 'Back to walk' : 'Go for a walk'}</button><button data-a="shuffle">Shuffle</button>${open ? `<button data-a="bossmode">${bossMode ? 'Not yet' : 'Face boss'}</button>` : '<button data-a="go" data-v="logged">I already trained</button>'}</div>`, 'home') + nav();
   },
   logged: () => sheet(`<div class="row"><h2>It still counts</h2><button class="lite" data-a="go" data-v="home">Close</button></div><p>Did something away from the game? Roughly how long?</p><div class="chips">${[10, 20, 30, 45].map(m => chip('did', 'lift:' + m, 0, `Lifted ${m} min`)).join('')}</div><div class="chips">${[10, 20, 30, 45].map(m => chip('did', 'walk:' + m, 0, `Walked ${m} min`)).join('')}</div>`),
@@ -78,13 +78,21 @@ const S = {
     const m = Math.min(90, (now() - s.walk.from) / 6e4), n = Math.floor(m / G.walkEvery(s)), i0 = Math.floor(s.walk.from / 6e4); return `<div class="count"><b id="wt">${Math.floor(m)}<small>min</small></b><p id="wd">${s.walk.dist > 20 ? (s.unit === 'lb' ? (s.walk.dist / 1609).toFixed(2) + ' mi' : (s.walk.dist / 1000).toFixed(2) + ' km') : 'Out on the path'}</p></div>` + sheet(`${bar(m / s.walk.goal)}<div class="finds">${n ? Array.from({ length: Math.min(3, n) }, (_, k) => `<p>${G.LORE[(i0 + n - 1 - k) % G.LORE.length]}</p>`).join('') : `<p>Something to find every ${G.walkEvery(s)} minutes.</p>`}</div><button class="go" data-a="walkend">${m >= s.walk.goal ? 'Head home' : 'Finish walk'}</button><div class="trio">${geo == null ? '<button data-a="geo">Track distance</button>' : '<button data-a="geo">Stop tracking</button>'}</div>`);
   },
   result() {
-    const r = last; return sheet(`<p class="where">${r.walk ? 'Walk complete' : r.boss ? 'Boss defeated' : r.sets ? 'Workout complete' : 'Logged'}</p><h1>${r.boss ? r.boss.name : r.head}</h1>${r.boss ? `<p>${r.boss.win}</p>` : ''}
+    const r = last; return sheet(`<p class="where">${r.walk ? 'Walk complete' : r.boss ? 'Boss defeated' : r.fight === 'won' ? 'Victory' : r.fight === 'lost' ? `${r.foe} won this time` : r.sets ? 'Workout complete' : 'Logged'}</p><h1>${r.boss ? r.boss.name : r.head}</h1>${r.boss ? `<p>${r.boss.win}</p>` : r.fight === 'lost' ? `<p>Everything you earned from training is yours. ${r.foe} is hurt and starts your next fight weaker.</p>` : ''}
       <div class="stats">${r.rows.map(([g, a, b]) => { const A = G.muscle(a), B = G.muscle(b), up = B.l > A.l; return `<div class="stat ${up ? 'up' : ''}"><span>${G.STATS[g]}</span><i class="bar"><b class="grow" style="--a:${up ? 0 : A.f * 100}%;--b:${B.f * 100}%"></b></i><b>${up ? `Lv ${B.l}` : `+${Math.round((b - a) / A.of * 100)}%`}</b></div>`; }).join('')}</div>
-      <p class="loot"><b>+${Math.round(r.xp)} XP</b>${r.coins ? `<b>+${r.coins} coins</b>` : ''}${r.level ? `<b class="hot">Level ${r.level}</b>` : ''}${r.paid?.length ? `<b>${r.paid.length} ${r.paid.length === 1 ? 'quest' : 'quests'} done</b>` : ''}</p>
+      <p class="loot">${r.xp ? `<b>+${Math.round(r.xp)} XP</b>` : ''}${r.coins ? `<b>+${r.coins} coins</b>` : ''}${r.level ? `<b class="hot">Level ${r.level}</b>` : ''}${r.paid?.length ? `<b>${r.paid.length} ${r.paid.length === 1 ? 'quest' : 'quests'} done</b>` : ''}</p>
       <div class="feel"><span>How was that?</span>${['Fun', 'Fine', 'A chore'].map(f => chip('feel', f, r.feel === f, f)).join('')}</div>${s.owed ? '<button class="go gold" data-a="openowed">Open your chest</button>' : '<button class="go" data-a="go" data-v="home">Back to camp</button>'}`);
   },
   chest: () => `<div class="cards"><h1>${picked < 0 ? 'Keep one' : cards[picked].item ? G.ITEMS[cards[picked].item].name : `${cards[picked].coins} coins`}</h1><div class="deal">${cards.map((c, i) => { const it = c.item && G.ITEMS[c.item], r = it ? it.r : 0; return `<button class="card r${r} ${picked === i ? 'won' : picked >= 0 ? 'gone' : ''}" data-a="card" data-v="${i}" style="--i:${i}" ${picked >= 0 ? 'disabled' : ''}><span>${it ? G.SLOTS[it.slot] : 'Coins'}</span><b>${it ? it.name : c.coins}</b><small>${it ? G.RARITY[r][0] : 'Spend at the market'}</small></button>`; }).join('')}</div></div>${picked >= 0 ? sheet(`${cards[picked].item ? '<button class="go" data-a="equipnow">Wear it</button>' : ''}<button class="${cards[picked].item ? 'lite' : 'go'}" data-a="go" data-v="home">Back to camp</button>`, 'clear') : ''}`,
   train() { return trainUI(); },
+  ready() { const { boss, foe: e } = upNext(), w = s.wounds[e.id], c = s.ready || G.noCharges(); return sheet(`<p class="where">${G.realm(s).name}</p><h1>${e.name}</h1><p>${boss ? e.line : w ? 'Still wounded from last time. Finish it.' : 'Your training is now your attacks.'}</p>${stored(c)}${c.edge ? `<p class="twist"><b>Sharpened.</b> Your attacks hit ${Math.round(c.edge * 100)}% harder.</p>` : ''}<p class="fine">Pick an attack, then tap when the rings meet. When they swing, tap the same way to block. Your workout already counts, win or lose.</p><button class="go" data-a="duel">Fight</button><button class="lite" data-a="later">Fight later</button>`, 'clear'); },
+  battle() {
+    const D = B.D, hp = (id, n, a, b) => `<div><span>${n}</span><small id="n${id}">${Math.ceil(a)}</small><i class="bar blood ${id === 'Me' ? 'mine' : ''}"><b id="hp${id}" style="width:${a / b * 100}%"></b></i></div>`, head = `<div class="versus">${hp('Me', esc(s.name || 'You'), D.me, D.meMax)}${hp('Foe', D.foe.name, D.hp, D.max)}</div>`;
+    if (B.paused) return head + sheet('<h2>Paused</h2><p>Take a breath. Nothing moves until you do.</p><button class="go" data-a="pause">Resume</button><button class="lite" data-a="retreat">Give up this fight</button>');
+    const hold = '<button class="hold" data-a="pause">Pause</button>'; if (B.phase === 'pick') return head + hold + `<section class="dock"><h2>Your turn</h2><i class="bar thin"><b id="left" style="width:${B.left / B.of * 100}%"></b></i><div class="hits">${[['jab', ['Strike', 'Always ready']], ...Object.entries(G.CHARGES)].map(([k, [n, what]]) => `<button class="${k}" data-a="hit" data-v="${k}" ${k !== 'jab' && !D.c[k] ? 'disabled' : ''}><b>${n}</b><span>${what}</span>${k === 'jab' ? '' : `<em>${D.c[k]}</em>`}</button>`).join('')}</div></section>`;
+    if (B.phase === 'aim' || B.phase === 'guard') return head + hold + `<div id="ring" class="${B.phase}"><i></i><b></b></div><p class="tapme ${B.phase}">${B.phase === 'aim' ? 'Tap when the rings meet' : D.guard ? 'Your shield has this one' : 'Block! Tap when the rings meet'}</p>`;
+    return head;
+  },
 };
 const bodyPanel = () => `<div class="stats">${Object.entries(G.STATS).map(([k, n]) => { const m = G.muscle(s.mus[k]), rest = G.rested(s, k, now()); return `<div class="stat"><span>${n}</span>${bar(m.f)}<b>Lv ${m.l}</b>${rest ? '<em>Rested: bonus XP</em>' : ''}</div>`; }).join('')}</div><p class="fine">Every rep fills these, and your Viking’s body follows. Nothing ever drops while you’re away.</p>`;
 function gearPanel() {
@@ -103,8 +111,8 @@ function frameView() {   // where the camera looks on each screen
   else if (view === 'home') go({ az: .28, dist: 7, y: 1.05, x: .5, z: -.1, el: .07 }, .2); else if (view === 'kit' || view === 'more') go(lo, .3); else if (view === 'moves') { const m = MOVES[moveId]; go(m.floor ? { az: 1.15, dist: 6, y: .4, el: .2 } : { az: .75, dist: 5.6, y: 1 }, .25); } else if (view === 'result') go({ az: .22, dist: 4.6, y: 1.12, el: .02 }, .24); else if (view === 'chest') go({ az: .2, dist: 6.4, y: 1, el: .05 }, .23); else if (view === 'walk') go({ dist: 5.6, y: 1.05, el: .14 }, .16); else go(lo, .16);
 }
 function show(v, t = '') {
-  const was = view; view = v; tab = t; spin = 0; if (v !== 'train') { T = null; hush(); }
-  if (['train', 'walk', 'result', 'chest'].includes(was) && !['train', 'walk', 'result', 'chest'].includes(v)) goHome(); if (was === 'moves' && v !== 'moves') goHome();
+  const was = view; view = v; tab = t; spin = 0; if (v !== 'train') { T = null; B = null; hush(); }
+  if (['train', 'ready', 'battle', 'walk', 'result', 'chest'].includes(was) && !['train', 'ready', 'battle', 'walk', 'result', 'chest'].includes(v)) goHome(); if (was === 'moves' && v !== 'moves') goHome();
   if (v === 'moves') demo(); if (v === 'walk') startWalk(); if (v === 'home') { G.quests(s, today()); bossMode = true; } render(); frameView();
 }
 
@@ -113,8 +121,8 @@ const say2 = t => say(t), gname = g => G.GROUPS[g] || 'Stamina';
 function begin(min) {
   wake(); lock(); const d = today(), boss = G.bossOpen(s) && bossMode, p = G.plan(s, min, d); if (!p.sets.length) { toast('Every exercise is left out right now. Bring some back in Settings.'); return; }
   if (!s.days.some(e => G.active(e))) { p.sets = ['airsquat', G.allowed(s, 'pushup', d) ? 'pushup' : p.sets[0], 'deadbug', 'airsquat'].filter(id => G.allowed(s, id, d)); if (!p.sets.length) return; }
-  const e = boss ? G.bossOf(s) : G.foeAt(s); T = { p, i: 0, phase: 'warm', t: 0, end: p.warm, boss, foe: e, hp: e.hp - (boss ? s.wound : 0), before: { ...s.mus }, xp0: s.xp, l0: G.level(s), coins0: s.coins, pats: [], sets: 0, twist: G.twist(s, d), min, combo: 0, perfect: 0, slain: [], ups: [], paused: false, from: now() };
-  world.setPlace(G.realm(s).place); summon(e.id); foe.group.position.set(boss ? 1.4 : 1.25, 0, boss ? -5.4 : -3.6); foe.group.rotation.y = -.25; hero.setWeapon(null); view = 'train'; stage(); world.goalShift = .06; world.shot({ az: .5, dist: 6.6, y: 1.05, x: -.3 }); say2(`${e.name}. Warm up first.`); sfx.roar(); foePlay(ACT.roar, 1.8); render();
+  T = { p, i: 0, phase: 'warm', t: 0, end: p.warm, boss, foe: boss ? G.bossOf(s) : G.foeAt(s), c: G.noCharges(), before: { ...s.mus }, xp0: s.xp, l0: G.level(s), coins0: s.coins, pats: [], sets: 0, twist: G.twist(s, d), min, ups: [], paused: false, from: now() };
+  B = null; dropFoe(); world.setPlace(homePlace(), s.camp); hero.setWeapon(null); view = 'train'; stage(); world.goalShift = .06; world.shot({ az: .5, dist: 6.6, y: 1.05, x: -.3 }); say2('Warm up first.'); sfx.go(); render();
 }
 const cur = () => T.p.sets[T.i], reps = id => G.target(s, id) * (MOVES[id].side ? 2 : 1);
 function stage() {   // hero in the middle, holding the right thing
@@ -126,8 +134,7 @@ function stage() {   // hero in the middle, holding the right thing
 function phase(p) {
   T.phase = p; T.t = 0; const id = cur(), m = MOVES[id];
   if (p === 'lift') { T.n = 0; T.side = 0; T.of = reps(id); T.u = 0; T.beatAt = 0; T.held = 0; hero.setWeapon(null); stage(); sfx.go(); buzz(60); hero.glow.value.fill(0); }
-  if (p === 'strike') { hero.setProps([]); world.stump.visible = false; hero.setWeapon(wearNow().weapon || 'club', wearNow().weaponC); const big = foe.scale > 1.4; moveTo(hero.group, big ? -1.15 : -1, 0, Math.PI / 2, .4); moveTo(foe.group, big ? 1.25 : 1, 0, -Math.PI / 2, .4); world.goalShift = .02; world.shot({ az: .3, dist: big ? 12.5 : 8.8, y: big ? 1.5 : 1.1, x: big ? .35 : .05, el: .06 }); play(ACT.guard, 2); T.hit = 0; T.ring = -.55; T.done = false; T.tapped = null; T.power = Math.min(1, T.n / Math.max(1, T.of)); T.perf3 = 0; }
-  if (p === 'rest') { T.end = Math.max(8, s.set.rest - 6); T.side = 0; moveTo(foe.group, foe.scale > 1.4 ? 1.4 : 1.25, foe.scale > 1.4 ? -5.4 : -3.6, -.25, .8); hero.setWeapon(null); if (T.dirty) { T.dirty = false; dress(G.sizes(s), false); } stage(); const l = G.load(s, id); setTimeout(() => T && T.phase === 'rest' && say2(`Next: ${l.name}. ${m.s ? `${G.target(s, id)} seconds` : `${G.target(s, id)}${m.side ? ' each side' : ''}`}.`), 500); }
+  if (p === 'rest') { T.end = Math.max(8, s.set.rest - 6); T.side = 0; T.temper = T.made; T.made = null; T.ring = -2.2; T.tapped = null; hero.setWeapon(null); if (T.dirty) { T.dirty = false; dress(G.sizes(s), false); } stage(); const l = G.load(s, id); setTimeout(() => T && T.phase === 'rest' && say2(`Next: ${l.name}. ${m.s ? `${G.target(s, id)} seconds` : `${G.target(s, id)}${m.side ? ' each side' : ''}`}.`), 500); }
   render();
 }
 function countRep() {
@@ -140,29 +147,73 @@ function countRep() {
   if (m.side && T.n === Math.floor(T.of / 2) && left) { T.side = 1; T.u = 0; T.held = 2.4; stage(); say('Switch sides'); toast('<b>Switch sides</b>', 1800); }
   if (left <= 0) endSet();
 }
-function endSet() { if (!T.n) { skipSet(); return; } const id = cur(), d = today(), full = T.n / T.of; if (full >= .4) { T.pats.push(G.logSet(s, id, d, now())); T.sets++; if (T.sets >= 2) s.owed = Math.max(s.owed, 1); } T.lastId = id; T.rated = ''; save(); setTimeout(() => T && T.phase === 'lift' && phase('strike'), 350); T.phaseLock = true; }
+function endSet() {   // every finished set is stored as an attack for the fight
+  if (!T.n) { skipSet(); return; } const id = cur(), d = today(); T.made = null; if (T.n / T.of >= .4) { const pat = G.logSet(s, id, d, now()); T.pats.push(pat); T.sets++; T.made = G.charge(T.c, pat); sfx.equip(); } T.lastId = id; T.rated = ''; T.phaseLock = true; save();
+  setTimeout(() => { if (!T || T.phase !== 'lift') return; if (T.i + 1 >= T.p.sets.length) return finish(); T.i++; phase('rest'); }, 700);
+}
 function skipSet() { T.lastId = null; if (T.i + 1 >= T.p.sets.length) return finish(); T.i++; phase('rest'); }
 const paintBars = () => { for (const el of document.querySelectorAll('[data-g]')) { const m = G.muscle(s.mus[el.dataset.g]); el.querySelector('.bar b').style.width = m.f * 100 + '%'; el.querySelector('em').textContent = 'Lv ' + m.l; } };
-function strike(kind) {   // kind: 0 on its own, 1 good, 2 perfect
-  if (!foe || T.hit > 2) return; const heavy = (G.perk(s, 'heavy') ? 1.25 : 1) * (T.twist.dmg || 1), f = [ACT.chop, ACT.slash, ACT.leap][T.hit], len = T.hit === 2 ? 1.05 : .8, imp = T.hit === 2 ? .55 : .5; let dmg = [1, 1.15, 1.5][kind] * heavy * (.4 + .6 * T.power) * (T.hit === 2 ? 1.25 : 1); const third = T.hit === 2;
-  if (kind === 2) { T.perfect++; T.perf3++; T.combo++; G.quest(s, 'perfect', 1, today()); if (T.twist.perfect && T.perfect === T.twist.perfect) { s.coins += 40; toast('<b>War Drums</b>+40 coins'); sfx.coin(); } if (third && T.perf3 === 3 && G.perk(s, 'chain')) dmg *= 1.6; } else T.combo = 0;
-  play(f, len, () => play(ACT.guard, 2)); setTimeout(() => sfx.swing(), len * 300);
-  const lastSet = T.i + 1 >= T.p.sets.length; setTimeout(() => {
-    if (!T || !foe) return; T.hp -= dmg; if (T.boss) s.wound += dmg; if (!T.boss && lastSet && third && T.sets) T.hp = Math.min(T.hp, 0); const x = foe.group.position.x - .3, y = foe.scale * 1.15; kind === 2 ? sfx.crit() : sfx.hit(); buzz(kind === 2 ? [30, 30, 60] : 30); world.shake = kind === 2 ? 1 : .5; world.burst(x, y, .2, kind === 2 ? '#ffb52e' : '#ffe9c4', kind === 2 ? 60 : 28, kind === 2 ? 4.2 : 3); hitStop = kind === 2 ? .11 : .05;
-    pop([x, y + .5, 0], `${Math.round(dmg * (16 + G.power(s)))}${kind === 2 ? '<small>Perfect</small>' : ''}`, kind === 2 ? 'crit' : 'dmg'); const hb = $('#hp'); if (hb) hb.style.width = Math.max(0, T.hp / T.foe.hp * 100) + '%';
-    if (T.hp <= 0) { foePlay(ACT.die, 1.5); sfx.kill(); } else foePlay(ACT.hit, .5, () => foePlay(ACT.guard, 2.4));
-  }, len * imp * 1000 / speed); T.hit++; T.ring = -.32; T.tapped = null;
-}
 let hitStop = 0;
-function afterStrikes() {
-  const dead = T.hp <= 0; if (dead) { G.slay(s, T.foe, T.boss); T.slain.push(T.foe.name); if (T.boss) { T.won = T.foe; save(); return finish(); } sfx.coin(); toast(`<b>${T.foe.name} defeated</b>+25 coins`); }
-  save(); if (T.i + 1 >= T.p.sets.length) return finish(); T.i++;
-  if (dead) { T.foe = G.foeAt(s); T.hp = T.foe.hp; summon(T.foe.id); foe.group.position.set(3, 0, -7); foe.group.rotation.y = -.25; sfx.roar(); } phase('rest');
+function finish() {   // training is banked first, whatever happens in the fight
+  const d = today(), r = T; hush(); if (!r.sets) { unlock(); save(); show('home'); toast('Starting is the hard part. Try the 5-minute one next time.'); return; }
+  G.markTrained(s, r.pats, now()); const e = G.today(s, d); e.min += Math.min(60, (now() - r.from) / 6e4); e.xp += s.xp - r.xp0; G.quest(s, 'any', 1, d); const paid = G.claim(s, d); weekly(d); s.ready = { ...r.c, boss: r.boss };
+  last = { head: 'Well trained', before: r.before, sets: r.sets, rows: Object.keys(s.mus).filter(g => s.mus[g] > r.before[g]).sort((a, b) => s.mus[b] - r.before[b] - s.mus[a] + r.before[a]).slice(0, 6).map(g => [g, r.before[g], s.mus[g]]), xp: s.xp - r.xp0, coins: s.coins - r.coins0, level: G.level(s) > r.l0 ? G.level(s) : 0, paid }; save(); T = null; meet();
 }
-function finish() {
-  const d = today(), r = T; hush(); unlock(); if (!r.sets) { s.owed = Math.min(s.owed, 0); save(); show('home'); toast('Starting is the hard part. Try the 5-minute one next time.'); return; }
-  G.markTrained(s, r.pats, now()); const e = G.today(s, d); e.min += Math.min(60, (now() - r.from) / 6e4); e.xp += s.xp - r.xp0; G.quest(s, 'any', 1, d); const paid = G.claim(s, d); weekly(d); s.owed = r.won ? 3 : r.sets >= 2 ? Math.max(1, s.owed) : s.owed;
-  last = { head: r.slain.length ? r.slain.at(-1) + ' defeated' : r.boss ? 'It is wounded' : 'Well fought', sets: r.sets, boss: r.won, rows: Object.keys(s.mus).filter(g => s.mus[g] > r.before[g]).sort((a, b) => s.mus[b] - r.before[b] - s.mus[a] + r.before[a]).slice(0, 6).map(g => [g, r.before[g], s.mus[g]]), xp: s.xp - r.xp0, coins: s.coins - r.coins0, level: G.level(s) > r.l0 ? G.level(s) : 0, paid }; save(); reveal(r.before);
+
+// ---------- The fight ----------
+let B = null; const timing = at => { if (at == null) return 0; const off = Math.abs(at - 1); return off < .13 ? 3 : off < .32 ? 2 : 1; };
+const upNext = () => { const boss = !!s.ready?.boss && G.bossOpen(s); return { boss, foe: boss ? G.bossOf(s) : G.foeAt(s) }; };
+const spots = () => foe.scale > 1.4 ? [-1.15, 1.25] : [-1, 1];
+function meet() {   // face to face, before the first blow
+  const { foe: e } = upNext(); B = null; view = 'ready'; slide = []; world.setPlace(G.realm(s).place); world.stump.visible = false; hero.setProps([]); hero.glow.value.fill(0); dress(); if (!wearNow().weapon) hero.setWeapon('club'); summon(e.id); const [a, b] = spots(), big = foe.scale > 1.4;
+  hero.group.position.set(a, 0, 0); hero.group.rotation.set(0, Math.PI / 2, 0); foe.group.position.set(b, 0, 0); foe.group.rotation.set(0, -Math.PI / 2, 0); world.goalShift = .2; world.shot({ az: .3, dist: big ? 13 : 9.6, y: big ? 1.5 : 1.1, x: big ? .35 : .05, el: .06 }, 1); play(ACT.guard, 2); foePlay(ACT.roar, 1.8, () => foePlay(ACT.guard, 2.4)); sfx.roar(); say2(e.name); render();
+}
+function fight() {
+  wake(); lock(); const { boss } = upNext(), big = foe.scale > 1.4, tw = G.twist(s, today()); B = { D: G.duel(s, s.ready, boss, tw), tw, phase: '', ev: [], ring: 0, tapped: null, paused: false, queue: [] }; view = 'battle'; world.goalShift = .12; world.shot({ az: .3, dist: big ? 13 : 9.8, y: big ? 1.5 : 1.1, x: big ? .2 : -.08, el: .06 }); bphase('pick');
+}
+const soon = (t, f) => B.ev.push({ t, f });
+function bphase(p) { B.phase = p; B.tapped = null; if (p === 'pick') B.left = B.of = B.opened ? G.TURN : 20; if (p === 'aim') B.opened = true; if (p === 'aim') B.ring = -.35; render(); }
+const bars = () => { const D = B.D; for (const [id, a, b] of [['Me', D.me, D.meMax], ['Foe', D.hp, D.max]]) { const e = $('#hp' + id); if (e) { e.style.width = a / b * 100 + '%'; $('#n' + id).textContent = Math.ceil(a); } } };
+const great = () => G.quest(s, 'perfect', 1, today());
+const over = (o, html, cls) => pop([o.group.position.x, (o.scale || 1) * 1.2 + .5, 0], html, cls);
+function swing(q) {   // your attack lands, or doesn't
+  const [f, len, imp] = { jab: [ACT.chop, .8, .5], swift: [ACT.slash, .7, .5], heavy: [ACT.leap, 1.05, .55], shield: [ACT.chop, .8, .5] }[B.kind], [a, b] = spots(); bphase('swing'); moveTo(hero.group, a + .5, 0, Math.PI / 2, len * imp); play(f, len, () => play(ACT.guard, 2)); sfx.swing();
+  soon(len * imp, () => {
+    const r = G.attack(B.D, B.kind, q), x = foe.group.position.x - .3, y = foe.scale * 1.15; bars();
+    if (!q) { moveTo(foe.group, b + .35, 0, -Math.PI / 2, .15); over(foe, 'Missed', 'bad'); } else {
+      if (q === 3) great(); q === 3 ? sfx.crit() : sfx.hit(); buzz(q === 3 ? [30, 30, 60] : 30); world.shake = q === 3 ? 1 : .5; world.burst(x, y, .2, q === 3 ? '#ffb52e' : '#ffe9c4', q === 3 ? 60 : 28, q === 3 ? 4.2 : 3); hitStop = q === 3 ? .11 : .05;
+      over(foe, `${Math.round(r.dmg)}<small>${q === 3 ? 'Perfect' : q === 1 ? 'Glancing' : r.stun ? 'Stunned' : ''}</small>`, q === 3 ? 'crit' : 'dmg'); if (r.kind === 'shield') pop([hero.group.position.x, 1.9, 0], r.heal ? `+${Math.round(r.heal)}<small>Shield up</small>` : '<small>Shield up</small>', 'good');
+      if (r.dead) return win(); foePlay(ACT.hit, .5, () => foePlay(ACT.guard, 2.4));
+    }
+    soon(.5, () => { moveTo(hero.group, a, 0, Math.PI / 2, .3); moveTo(foe.group, b, 0, -Math.PI / 2, .3); }); soon(.95, theirTurn);
+  });
+}
+function theirTurn() { const w = G.foeTurn(B.D); if (!w) { over(foe, 'Stunned', 'good'); soon(.9, () => bphase('pick')); return; } B.queue = w.slice(); nextSwing(); }
+function nextSwing() { if (!B.queue.length) { moveTo(foe.group, spots()[1], 0, -Math.PI / 2, .3); soon(.3, () => bphase('pick')); return; } [B.per, B.hard] = B.queue.shift(); B.ring = -.3; B.begun = false; bphase('guard'); }
+function take(q) {   // their attack reaches you
+  const D = B.D, r = G.defend(D, B.hard, q), x = hero.group.position.x + .25; bphase('swing'); bars();
+  if (r.saved) { over(hero, 'Shielded', 'good'); play(ACT.block, .6, () => play(ACT.guard, 2)); sfx.equip(); } else if (q === 3) { great(); over(hero, `Perfect block<small>${Math.round(r.back)} back</small>`, 'good'); sfx.crit(); world.burst(x, 1.3, .2, '#bfe6ff', 40, 3); world.shake = .4; foePlay(ACT.hit, .5, () => foePlay(ACT.guard, 2.4)); }
+  else { over(hero, `-${Math.round(r.dmg)}<small>${q === 2 ? 'Blocked' : q === 1 ? 'Clumsy block' : 'Hit'}</small>`, 'bad'); sfx.hit(); buzz(q === 2 ? 30 : [60, 30, 60]); world.shake = q === 2 ? .35 : 1; hitStop = q === 2 ? .03 : .08; world.burst(x, 1.2, .2, '#ff5a4a', q === 2 ? 14 : 34, 3); if (q < 2) play(ACT.hit, .5, () => play(ACT.guard, 2)); }
+  if (D.hp <= 0) return win(); if (r.dead) { play(ACT.kneel, 1); sfx.kill(); foePlay(ACT.roar, 1.8, () => foePlay(ACT.guard, 2.4)); say2('Driven back.'); soon(2.2, () => settle(false)); return; } soon(.6, nextSwing);
+}
+function win() { B.ev = []; foePlay(ACT.die, 1.5); sfx.kill(); play(ACT.cheer, 1.2); say2('Victory!'); soon(1.9, () => settle(true)); }
+function settle(won) {
+  const D = B.D, d = today(), c0 = s.coins, l = last || { rows: [], xp: 0, coins: 0, level: 0, paid: [], before: { ...s.mus } }; unlock(); if (won) { G.slay(s, D.foe, D.boss); s.owed = D.boss ? 3 : Math.max(1, s.owed); } else G.lose(s, D);
+  if (B.tw.perfect && D.perfect >= B.tw.perfect) s.coins += 40; const paid = G.claim(s, d); s.ready = null; last = { ...l, fight: won ? 'won' : 'lost', foe: D.foe.name, head: won ? `${D.foe.name} defeated` : 'Driven back', boss: won && D.boss ? D.foe : null, coins: l.coins + s.coins - c0, paid: [...l.paid, ...paid] }; B = null; save(); reveal(last.before);
+}
+const ringAt = (x, y, at) => { const el = $('#ring'); if (!el) return; const k = 2.6 - 1.6 * Math.max(0, at); el.style.transform = `translate(${x}px,${y}px)`; el.style.opacity = at > 0 ? 1 : 0; el.firstChild.style.transform = `scale(${Math.max(.6, k)})`; };
+function tickBattle(dt) {
+  if (B.paused) return; for (const q of B.ev) q.t -= dt; const due = B.ev.filter(q => q.t <= 0); B.ev = B.ev.filter(q => q.t > 0); for (const q of due) { if (!B) return; q.f(); } if (!B) return;
+  if (B.phase === 'pick') { B.left -= dt; const e = $('#left'); if (e) e.style.width = Math.max(0, B.left / B.of) * 100 + '%'; if (B.left <= 0) { over(hero, 'Too slow', 'bad'); B.opened = true; bphase('swing'); theirTurn(); } return; }
+  if (B.phase === 'aim') { B.ring += dt / .95; ringAt(...world.screen(foe.group.position.x - .15, foe.scale * 1.1, 0), B.ring); if (B.tapped != null || B.ring > 1.3) swing(timing(B.tapped)); return; }
+  if (B.phase === 'guard') {
+    B.ring += dt / B.per; if (!B.begun && B.ring >= 0) { B.begun = true; const [f, at] = B.hard > 1.15 ? [ACT.leap, .55] : B.hard < .7 ? [ACT.slash, .52] : [ACT.chop, .52]; foePlay(f, B.per / at, () => foePlay(ACT.guard, 2.4)); moveTo(foe.group, spots()[1] - .5, 0, -Math.PI / 2, B.per); }
+    ringAt(...world.screen(hero.group.position.x + .1, 1.15, 0), B.ring); if (B.tapped != null && B.ring >= 1 || B.ring > 1.3) take(timing(B.tapped));
+  }
+}
+function tap() {   // one tap does whatever the rings are asking for
+  if (B && !B.paused && ['aim', 'guard'].includes(B.phase) && B.ring > .25 && B.tapped == null) { B.tapped = B.ring; if (B.phase === 'guard') play(ACT.block, .6, () => play(ACT.guard, 2)); return true; }
+  if (T && !T.paused && T.phase === 'rest' && T.temper && T.ring > .25 && T.tapped == null) { T.tapped = T.ring; return true; } return false;
 }
 function reveal(before) {   // see the old body, then the new one
   const old = s.grow ? Object.fromEntries(Object.keys(G.GROUPS).map(k => [k, G.size(before[k])])) : G.sizes(s); dropFoe(); world.stump.visible = false; hero.setProps([]); hero.group.position.set(0, 0, 0); hero.group.rotation.y = 0; slide = []; T = null; world.setPlace(homePlace(), s.camp); dress(old, false); view = 'result'; hero.glow.value.fill(0); play(ACT.idle, 1); render(); frameView();
@@ -170,30 +221,27 @@ function reveal(before) {   // see the old body, then the new one
 }
 function weekly(d) { const w = G.weekOf(d); if (s.week.id !== w) s.week = { id: w, paid: false }; if (!s.week.paid && G.weekDays(s, d) >= s.goal) { s.week.paid = true; s.coins += 150; s.owed = Math.max(s.owed, 2); setTimeout(() => toast(`<b>${s.goal} active days this week</b>+150 coins and a better chest`, 3600), 2500); } }
 
+const stored = c => `<div class="stored">${Object.entries(G.CHARGES).map(([k, [n]]) => `<div class="${k}"><span>${n}</span>${[0, 1, 2].map(i => `<i class="${i < c[k] ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`;
 function trainUI() {
-  const id = cur(), m = MOVES[id], l = G.load(s, id), n = G.target(s, id), hpBar = `<div class="foe"><span>${T.foe.name}</span><small>${T.i + 1} of ${T.p.sets.length} sets</small><i class="bar blood"><b id="hp" style="width:${Math.max(0, T.hp / T.foe.hp * 100)}%"></b></i></div>`, bars = `<div class="gains">${Object.keys(m.gain).slice(0, 3).map(g => { const x = G.muscle(s.mus[g]); return `<div data-g="${g}"><span>${gname(g)}</span>${bar(x.f)}<em>Lv ${x.l}</em></div>`; }).join('')}</div>`;
+  const id = cur(), m = MOVES[id], l = G.load(s, id), n = G.target(s, id), top = `<div class="foe"><span>${T.boss ? 'Preparing for the boss' : 'Training'}</span><small>${T.i + 1} of ${T.p.sets.length} sets</small>${stored(T.c)}</div>`, gains = `<div class="gains">${Object.keys(m.gain).slice(0, 3).map(g => { const x = G.muscle(s.mus[g]); return `<div data-g="${g}"><span>${gname(g)}</span>${bar(x.f)}<em>Lv ${x.l}</em></div>`; }).join('')}</div>`;
   const foot = `<div class="foot"><button data-a="hurt">That hurt</button><button data-a="pause">${T.paused ? 'Resume' : 'Pause'}</button><button data-a="quit">Finish here</button></div>`;
-  if (T.paused === 'hurt') return hpBar + sheet(`<h2>Good call stopping.</h2><p>You won’t see that kind of move again today, and everything you earned is safe. If the pain is sharp or it stays, end here and get it checked.</p><button class="go" data-a="swap">Give me something else</button><button class="lite" data-a="quit">Finish here</button>`);
-  if (T.paused) return hpBar + sheet(`<h2>Paused</h2><p>Take your time. Nothing runs out.</p><button class="go" data-a="pause">Resume</button><button class="lite" data-a="quit">Finish here</button>`);
-  if (T.phase === 'warm') return hpBar + `<div class="count"><b id="num">${Math.ceil(T.end - T.t)}</b><p id="wm">Warm up: march in place</p></div>` + sheet(`<p>Copy your Viking. Easy pace.</p><button class="lite" data-a="skipwarm">I’m already warm</button>`, 'clear');
-  if (T.phase === 'lift') return hpBar + `<div class="count"><b id="num">${m.s ? T.of - T.n : T.n}</b><p>${m.s ? 'seconds left' : `of ${T.of}`}</p></div>` + `<section class="dock"><h2>${l.name}<small>${G.weightText(s, l)}</small></h2><p class="cue">${s.easy[id] ? m.easy : m.cue}</p>${bars}<i class="bar thin"><b id="prog" style="width:${T.n / T.of * 100}%"></b></i><button class="lite" data-a="stopset">Done early</button>${foot}</section>`;
-  if (T.phase === 'strike') return hpBar + `<div id="ring"><i></i><b></b></div><p class="tapme">Tap when the rings meet</p>`;
-  const prev = T.lastId; return hpBar + `<div class="count rest"><b id="num">${Math.ceil(T.end - T.t)}</b><p>Rest</p></div>` + `<section class="dock"><p class="where">Next up</p><h2>${l.name}<small>${m.s ? n + ' seconds' : n + ' reps'}${m.side ? ' each side' : ''}</small></h2>${l.w ? `<div class="wt"><button data-a="wt" data-v="-1" ${l.i ? '' : 'disabled'} aria-label="Lighter">−</button><b>${G.weightText(s, l)}</b><button data-a="wt" data-v="1" ${l.i < l.last ? '' : 'disabled'} aria-label="Heavier">+</button></div>` : l.kind ? `<p class="cue">Use a loaded backpack.</p>` : ''}<p class="cue">${s.easy[id] ? m.easy : m.cue}</p>
+  if (T.paused === 'hurt') return top + sheet(`<h2>Good call stopping.</h2><p>You won’t see that kind of move again today, and everything you earned is safe. If the pain is sharp or it stays, end here and get it checked.</p><button class="go" data-a="swap">Give me something else</button><button class="lite" data-a="quit">Finish here</button>`);
+  if (T.paused) return top + sheet(`<h2>Paused</h2><p>Take your time. Nothing runs out.</p><button class="go" data-a="pause">Resume</button><button class="lite" data-a="quit">Finish here</button>`);
+  if (T.phase === 'warm') return top + `<div class="count"><b id="num">${Math.ceil(T.end - T.t)}</b><p id="wm">Warm up: march in place</p></div>` + sheet(`<p>Copy your Viking. Easy pace.</p><button class="lite" data-a="skipwarm">I’m already warm</button>`, 'clear');
+  if (T.phase === 'lift') return top + `<div class="count"><b id="num">${m.s ? T.of - T.n : T.n}</b><p>${m.s ? 'seconds left' : `of ${T.of}`}</p></div>` + `<section class="dock"><h2>${l.name}<small>${G.weightText(s, l)}</small></h2><p class="cue">${s.easy[id] ? m.easy : m.cue}</p>${gains}<i class="bar thin"><b id="prog" style="width:${T.n / T.of * 100}%"></b></i><button class="lite" data-a="stopset">Done early</button>${foot}</section>`;
+  const prev = T.lastId; return top + (T.temper ? `<div id="ring"><i></i><b></b></div><p class="temper"><b>${G.CHARGES[T.temper][0]} stored</b>Tap when the rings meet to sharpen it</p>` : '') + `<div class="count rest"><b id="num">${Math.ceil(T.end - T.t)}</b><p>Rest</p></div>` + `<section class="dock"><p class="where">Next up</p><h2>${l.name}<small>${m.s ? n + ' seconds' : n + ' reps'}${m.side ? ' each side' : ''}</small></h2>${l.w ? `<div class="wt"><button data-a="wt" data-v="-1" ${l.i ? '' : 'disabled'} aria-label="Lighter">−</button><b>${G.weightText(s, l)}</b><button data-a="wt" data-v="1" ${l.i < l.last ? '' : 'disabled'} aria-label="Heavier">+</button></div>` : l.kind ? `<p class="cue">Use a loaded backpack.</p>` : ''}<p class="cue">${s.easy[id] ? m.easy : m.cue}</p>
     ${prev ? `<div class="feel"><span>${MOVES[prev].name} was</span>${T.rated ? `<b>${T.rated}</b>` : [[-1, 'Too hard'], [0, 'Right'], [1, 'Too easy']].map(([v, t]) => chip('rate', v, 0, t)).join('')}</div>` : ''}<div class="two"><button class="go" data-a="skiprest">Go now</button><button class="lite" data-a="other">Swap this</button><button class="lite" data-a="more15">+15 s</button></div>${foot}</section>`;
 }
 function tickTrain(dt) {
   if (T.paused) return; T.t += dt; const num = $('#num'), id = cur(), m = MOVES[id];
   if (T.phase === 'warm') { const left = T.end - T.t, keys = Object.keys(WARM), k = keys[Math.min(3, Math.floor(T.t / T.end * 4))]; if (T.w !== k) { T.w = k; if (T.t > 1) say(WARM[k][0]); if ($('#wm')) $('#wm').textContent = 'Warm up: ' + WARM[k][0].toLowerCase(); } act = { f: ANIM[k], t: T.t / WARM[k][1], raw: 1 }; if (num) num.textContent = Math.max(0, Math.ceil(left)); if (left <= 0) phase('rest'), T.end = 9, T.lastId = null; return; }
+  if (T.phase === 'rest' && T.temper) { T.ring += dt / .95; ringAt(...world.screen(0, m.floor ? .5 : 1.1, 0), T.ring); if (T.tapped != null || T.ring > 1.3) { const q = timing(T.tapped), n = [0, .01, .03, .06][q]; if (q) { G.sharpen(T.c, n); q === 3 ? sfx.crit() : sfx.equip(); if (q === 3) great(); pop([0, m.floor ? .8 : 1.6, 0], `+${Math.round(n * 100)}%<small>${q === 3 ? 'Perfect' : 'Sharper'}</small>`, q === 3 ? 'crit' : 'hot'); } T.temper = null; $('#ring')?.remove(); $('.temper')?.remove(); } }
   if (T.phase === 'rest') { const left = Math.ceil(T.end - T.t); if (T.shown !== left) { T.shown = left; if (num) num.textContent = Math.max(0, left); if (left <= 3 && left > 0) { sfx.ready(); buzz(20); } } const u = m.anim((T.t / (m.dur * 1.15)) % 1); act = { f: () => u, t: 0, raw: 1 }; if (T.t >= T.end) phase('lift'), T.phaseLock = false; return; }
   if (T.phase === 'lift') {
     if (T.held > 0) { T.held -= dt; const p = m.anim(0); act = { f: () => T.side ? flip(p) : p, t: 0, raw: 1 }; return; } if (T.phaseLock) { act = { f: () => T.side ? flip(m.anim(0)) : m.anim(0), t: 0, raw: 1 }; return; }
     const hard = !m.s && T.of - T.n <= 3, rate = s.set.pace * (hard ? .86 : 1); T.u += dt / m.dur * rate; T.beatAt -= dt; if (T.beatAt <= 0) { const L = m.s ? 2.4 : m.dur / rate; beat(T.n / T.of, L); T.beatAt = L; }
     const p = m.anim(T.u % 1), q = { ...(m.side && T.side ? flip(p) : p), pant: 1 }; if (hard) { const j = Math.sin(T.t * 46) * .006; q.hip = [q.hip[0] + j, q.hip[1], q.hip[2]]; q.nod = (q.nod || 0) - 6; } act = { f: () => q, t: 0, raw: 1 }; world.goal.dist = T.dist - (hard ? .8 : 0);
     if (m.s) { T.sec = (T.sec || 0) + dt; if (T.sec >= 1) { T.sec -= 1; countRep(); } } else if (T.u >= T.n - (T.side ? Math.floor(T.of / 2) : 0) + .97) countRep(); return;
-  }
-  if (T.phase === 'strike') {
-    T.ring += dt / .95; const el = $('#ring'); if (el && foe) { const [x, y] = world.screen(foe.group.position.x - .15, foe.scale * 1.1, 0), k = 2.6 - 1.6 * Math.max(0, T.ring); el.style.transform = `translate(${x}px,${y}px)`; el.style.opacity = T.ring > 0 && T.hit < 3 && T.hp > 0 ? 1 : 0; el.firstChild.style.transform = `scale(${Math.max(.6, k)})`; }
-    if (T.hit < 3 && T.hp > 0) { if (T.tapped != null) { const off = Math.abs(T.tapped - 1); strike(off < .13 ? 2 : off < .32 ? 1 : 0); T.wait = 1.35; } else if (T.ring > 1.3) { strike(0); T.wait = 1.35; } } else { T.wait -= dt; if (T.wait <= 0 && !T.done) { T.done = true; afterStrikes(); } }
   }
 }
 
@@ -218,8 +266,9 @@ const A = {
   kitdone() { keepName(); for (const k of s.kinds) addSize(k); const first = !s.made; s.made = true; G.today(s, today()); save(); navigator.storage?.persist?.(); if (first) { mins = 5; begin(5); } else show('home'); },
   mins(v) { mins = +v; sfx.tap(); render(); }, fight: () => begin(mins), shuffle() { s.spin++; sfx.equip(); save(); render(); play(ACT.slash, .8, () => play(ACT.hips, 4)); }, bossmode() { bossMode = !bossMode; render(); },
   skipwarm() { phase('rest'); T.end = 7; T.lastId = null; }, skiprest() { phase('lift'); T.phaseLock = false; }, more15() { T.end += 15; }, stopset() { if (!T.phaseLock) endSet(); }, wt(v) { G.bump(s, cur(), +v); save(); stage(); render(); }, rate(v) { T.rated = G.rate(s, T.lastId, +v); save(); stage(); render(); },
-  other() { const id = cur(), n = G.choose(s, MOVES[id].pat, today(), T.p.sets); if (!n) { toast('That’s the only one that fits right now.'); return; } T.p.sets = T.p.sets.map((x, i) => i >= T.i && x === id ? n : x); stage(); render(); }, pause() { T.paused = !T.paused; hush(); render(); }, quit: () => finish(),
-  hurt() { const id = T.phase === 'strike' ? T.lastId : cur(), d = today(); if (s.hurt.day !== d) s.hurt = { day: d, ids: [] }; s.hurt.ids.push(id); G.today(s, d).hurt++; T.paused = 'hurt'; hush(); save(); render(); },
+  other() { const id = cur(), n = G.choose(s, MOVES[id].pat, today(), T.p.sets); if (!n) { toast('That’s the only one that fits right now.'); return; } T.p.sets = T.p.sets.map((x, i) => i >= T.i && x === id ? n : x); stage(); render(); }, pause() { const o = B || T; if (!o) return; o.paused = !o.paused; hush(); render(); }, quit: () => finish(),
+  hurt() { const id = cur(), d = today(); if (s.hurt.day !== d) s.hurt = { day: d, ids: [] }; s.hurt.ids.push(id); G.today(s, d).hurt++; T.paused = 'hurt'; hush(); save(); render(); },
+  hit(v) { if (B?.phase !== 'pick' || v !== 'jab' && !B.D.c[v]) return; B.kind = v; sfx.tap(); bphase('aim'); }, duel: () => fight(), rejoin() { last = null; meet(); }, later() { if (last) reveal(last.before); else show('home'); }, retreat() { settle(false); },
   swap() { const d = today(); T.paused = false; T.p.sets = T.p.sets.slice(0, T.i).concat(T.p.sets.slice(T.i).map(id => G.allowed(s, id, d) ? id : null).filter(Boolean)); if (T.i >= T.p.sets.length) { const o = Object.keys(PATS).map(p => G.choose(s, p, d)).find(Boolean); if (!o) return finish(); T.p.sets.push(o); } T.lastId = null; phase('rest'); T.end = 20; },
   feel(v) { G.today(s, today()).feel = v; last.feel = v; save(); sfx.tap(); render(); }, openowed() { cards = G.chest(s, { luck: (s.owed - 1) + (G.twist(s, today()).luck || 0), boss: s.owed === 3 }); s.owed = 0; picked = -1; save(); world.setPlace(homePlace(), s.camp); dropFoe(); view = 'chest'; sfx.chest(); play(ACT.cheer, 1.2); render(); frameView(); },
   card(v) { picked = +v; const c = cards[picked]; G.take(s, c); save(); c.item ? sfx.level() : sfx.coin(); world.burst(0, 1.3, .3, c.item ? G.RARITY[G.ITEMS[c.item].r][1] : '#ffc145', 80, 3.4); if (c.item) dressWith(c.item); play(ACT.flex, 2.4, () => play(ACT.hips, 4)); render(); }, equipnow() { const id = cards[picked].item; s.worn[G.ITEMS[id].slot] = id; sfx.equip(); dress(); save(); show('home'); },
@@ -240,21 +289,21 @@ const keepName = () => { const n = $('#name'); if (n) s.name = n.value.trim().sl
 ui.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { wake(); A[b.dataset.a]?.(b.dataset.v); } });
 ui.addEventListener('change', e => { if (e.target.id?.startsWith('add-')) { keepName(); addSize(e.target.id.slice(4)); save(); render(1); } });
 let typing; ui.addEventListener('input', e => { if (e.target.id === 'notes') { s.notes = e.target.value.slice(0, 8000); clearTimeout(typing); typing = setTimeout(save, 400); } if (e.target.id === 'name') { s.name = e.target.value.trim().slice(0, 16); save(); } });
-let drag = null; addEventListener('pointerdown', e => { if (T?.phase === 'strike' && !T.paused && T.hit < 3 && T.ring > .25 && T.tapped == null) { T.tapped = T.ring; return; } if (e.target.id === 'world') { drag = { x: e.clientX, at: spin, moved: 0 }; } });
+let drag = null; addEventListener('pointerdown', e => { if (!e.target.closest?.('button') && tap()) return; if (e.target.id === 'world') { drag = { x: e.clientX, at: spin, moved: 0 }; } });
 addEventListener('pointermove', e => { if (drag) { spin = drag.at - (e.clientX - drag.x) * .009; drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x)); } }); addEventListener('pointerup', () => { if (drag && drag.moved < 6 && ['home', 'hero'].includes(view)) { wake(); sfx.swing(); const p = [ACT.flex, ACT.flex2, ACT.cheer, ACT.roar][Math.floor(Math.random() * 4)]; play(p, 2, () => play(ACT.hips, 4)); } drag = null; }); addEventListener('pointercancel', () => { drag = null; });
-addEventListener('keydown', e => { if (e.code === 'Space' && T?.phase === 'strike') { e.preventDefault(); if (T.ring > .25 && T.tapped == null) T.tapped = T.ring; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !sandbox) { if (T && !T.paused && T.phase !== 'rest') { T.paused = true; hush(); render(); } return; } if (T) lock(); else { G.today(s, today()).opens++; save(); if (view === 'home') { world.setPlace(homePlace(), s.camp); render(); } if (view === 'walk') render(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && tap()) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !sandbox) { if (B && !B.paused) { B.paused = true; hush(); render(); } if (T && !T.paused && T.phase !== 'rest') { T.paused = true; hush(); render(); } return; } if (T || B) lock(); else { G.today(s, today()).opens++; save(); if (view === 'home') { world.setPlace(homePlace(), s.camp); render(); } if (view === 'walk') render(); } });
 addEventListener('hashchange', () => location.reload());
 
 // ---------- The loop ----------
 let prev = 0; function frame(t) {
   requestAnimationFrame(frame); let dt = Math.min(.1, (t - prev) / 1000 || 0); prev = t; if (document.hidden && !sandbox) return; dt *= speed; if (hitStop > 0) { hitStop -= dt; dt *= .05; }
-  if (T) tickTrain(dt); if (view === 'walk') tickWalk(dt);
-  const run = (a, h) => { if (!a) return; if (a.raw) { h.pose(a.f(a.t), dt); return; } a.t += dt / a.len; if (a.t >= 1 && a.then) { const k = a.then; a.then = null; k(); } h.pose(a.f([ACT.chop, ACT.slash, ACT.leap, ACT.hit, ACT.die, ACT.roar].includes(a.f) ? Math.min(1, a.t) : a.t % 1), dt); };
+  if (T) tickTrain(dt); if (B) tickBattle(dt); if (view === 'walk') tickWalk(dt);
+  const run = (a, h) => { if (!a) return; if (a.raw) { h.pose(a.f(a.t), dt); return; } a.t += dt / a.len; if (a.t >= 1 && a.then) { const k = a.then; a.then = null; k(); } h.pose(a.f([ACT.chop, ACT.slash, ACT.leap, ACT.hit, ACT.die, ACT.roar, ACT.block, ACT.kneel].includes(a.f) ? Math.min(1, a.t) : a.t % 1), dt); };
   for (const q of slide) { q.t = Math.min(1, q.t + dt / q.d); const k = q.t * q.t * (3 - 2 * q.t); q.o.position.x = q.x0 + (q.x - q.x0) * k; q.o.position.z = q.z0 + (q.z - q.z0) * k; q.o.rotation.y = q.r0 + q.turn * k; } slide = slide.filter(q => q.t < 1);
   run(act, hero); if (foe) run(foeAct, foe); const g = hero.glow.value, rest = view === 'moves' ? .4 : 0; for (let i = 0; i < 7; i++) if (g[i] > rest) g[i] = Math.max(rest, g[i] - dt * 1.1);
   world.shift += ((world.goalShift || 0) - world.shift) * (1 - Math.exp(-dt * 5)); if (['home', 'hero', 'market', 'make', 'title', 'result', 'chest'].includes(view)) { const b = world.goal.az; world.goal.az += spin; world.render(dt); world.goal.az = b; } else world.render(dt);
 }
 const away = s.days.length ? today() - s.days.at(-1).d : 0; const back = s.days.filter(G.active).at(-1); if (s.made) { G.today(s, today()).opens++; if (back && today() - back.d >= 3) { if (G.perk(s, 'back')) s.owed = Math.max(1, s.owed); setTimeout(() => toast(`<b>Good to see you, ${esc(s.name || 'wanderer')}</b>Everything is right where you left it.`, 3800), 900); } save(); }
 G.quests(s, today()); dress(); world.setPlace(homePlace(), s.camp); goHome(); world.shot({ az: .9, dist: 9, y: 1.4, el: .1 }, 1); show(s.made ? (s.walk ? 'walk' : 'home') : 'title'); document.body.classList.add('up'); requestAnimationFrame(frame);
-if (sandbox) window.game = { get s() { return s; }, get T() { return T; }, get view() { return view; }, A, world, get hero() { return hero; }, G, set speed(v) { speed = v; }, set shift(v) { shift = v; } };
+if (sandbox) window.game = { get s() { return s; }, get T() { return T; }, get B() { return B; }, tap, get view() { return view; }, A, world, get hero() { return hero; }, G, set speed(v) { speed = v; }, set shift(v) { shift = v; } };

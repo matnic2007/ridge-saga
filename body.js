@@ -30,15 +30,15 @@ function shapes(d, j, m, f) {
   const rod = (bone, g, z, a, c, r1, r2, k = .03) => P.push({ bone: B[bone], g: G[g], z, a, ab: c.clone().sub(a), l2: c.distanceToSquared(a), r1, r2, k });
   const v = (x, y, z) => new T.Vector3(x, y, z);
   ball('pelvis', 'core', 0, 0, H + .035, 0, (.148 + .022 * f + b * .06) * d.hip, .11, .105 + .01 * f + b * .05);
-  ball('chest', 'core', 0, 0, H + .17 * t, .004 + d.belly * .05, .134 - .016 * f + .012 * m.core + b * .07 + d.belly * .08, .13 * t + d.belly * .03, .1 - .006 * f + .008 * m.core + b * .06 + d.belly * .12, .05);
+  ball('chest', 'core', 0, 0, H + .17 * t, .004 + d.belly * .05, .143 - .02 * f + .012 * m.core + b * .07 + d.belly * .08, .13 * t + d.belly * .03, .1 - .006 * f + .008 * m.core + b * .06 + d.belly * .12, .05);
   ball('chest', 'chest', 0, 0, H + .36 * t, -.006, (.158 - .014 * f + .022 * m.back + b * .06) * d.sh, .165 * t, .11 + .012 * m.chest + b * .06, .05);
   rod('head', 'none', 0, v(0, H + .5 * t, -.012), v(0, H + .64 * t, .008), .058 - .01 * f + .016 * m.back + b * .02, .052 - .008 * f + .01 * m.back + b * .02);
   for (const y of [.115, .175, .235]) for (const s of [-1, 1]) ball('chest', 'core', 0, s * .032, H + y * t, .088 + .012 * m.core + b * .05 + d.belly * .16, .029, .026 * t, .013 + .014 * m.core, .012);
   for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
     // torso
     ball('chest', 'back', 0, s * (.112 + .022 * m.back) * d.sh, H + .35 * t, -.035, .05 + .04 * m.back + b * .03, .13 * t, .058 + .022 * m.back);
-    if (f > .5) ball('chest', 'chest', 0, s * .074, H + .385 * t, .082, .068, .066, .056 + .008 * m.chest, .03);
-    else ball('chest', 'chest', 0, s * (.077 + .006 * m.chest) * d.sh, H + .405 * t, .068 + .02 * m.chest + b * .05, .082 + .014 * m.chest, .054 + .018 * m.chest, .036 + .026 * m.chest, .014);
+    if (f > .5) ball('chest', 'chest', 0, s * .07, H + .39 * t, .066, .07, .064, .044 + .008 * m.chest, .045);
+    else ball('chest', 'chest', 0, s * (.074 + .006 * m.chest) * d.sh, H + .42 * t, .066 + .012 * m.chest + b * .05, .092 + .012 * m.chest, .05 + .012 * m.chest, .026 + .014 * m.chest, .036);   // flat plates, not mounds
     rod('chest', 'back', 0, v(s * .13 * d.sh, H + .515 * t, -.018), v(s * .03, H + .6 * t, -.02), .034 + .02 * m.back + b * .02, .03 + .02 * m.back + b * .02);
     ball('pelvis', 'glutes', 0, s * .072 * d.hip, H - .02, -.058 - .01 * m.glutes, .078 + .01 * f + .012 * m.glutes, .082 + .012 * m.glutes, .07 + .024 * m.glutes + .008 * f);
     // arm
@@ -57,7 +57,7 @@ function shapes(d, j, m, f) {
     rod('thigh' + k, 'legs', 2, lg(H - .02, 0, .004), kn, .08 + .008 * f + .014 * m.legs + b * .04, .05 - .004 * f + b * .03);
     rod('thigh' + k, 'legs', 2, lg(H - .1 * d.leg, .022 + .012 * m.legs, .01), lg(kn.y + .08, .016 + .008 * m.legs, .012), .05 + .028 * m.legs + b * .02, .034 + .022 * m.legs + b * .02, .022);
     rod('thigh' + k, 'legs', 2, lg(H - .1 * d.leg, -.024), lg(kn.y + .08, -.016), .048 + .02 * m.legs + b * .02, .032 + .012 * m.legs, .022);
-    ball('shin' + k, 'none', 2, kn.x, kn.y, .01, .044 - .004 * f + b * .03, .048, .046 + b * .03);
+    ball('shin' + k, 'none', 2, kn.x, kn.y, .008, .04 - .004 * f + b * .03, .046, .042 + b * .03);
     rod('shin' + k, 'legs', 2, kn, an, .043 - .004 * f + b * .03, .03 - .002 * f + b * .025);
     rod('shin' + k, 'legs', 2, lg(kn.y - .07 * d.leg, -.02 - .008 * m.legs), lg(kn.y - .17 * d.leg, -.016), .036 + .02 * m.legs + b * .02, .026 + .01 * m.legs + b * .02, .02);
     rod('foot' + k, 'none', 2, v(hp.x, .05, -.035), v(hp.x + s * .012, .036, .135), .043 + b * .02, .036 + b * .015);
@@ -128,6 +128,10 @@ export function sculpt(d, m, f, clothes = [], h = .0145) {
     F[o] = all;
   } } }
   const a = new T.Vector3(A[0], A[1], 0).normalize();
+  // Loose cloth hangs from the shoulders and chest, so it follows this simple outline and not every muscle under it.
+  const front = f > .5 ? .118 + .008 * m.chest : .1 + .026 * m.chest, B0 = d.bulk * .07, G0 = d.belly * .14;
+  const rows = [[-.3, .262 * d.hip, .2], [-.02, .2 * d.hip, .158], [.08, (.158 - .008 * f) * d.hip, .124], [.2, .158 - .014 * f + .012 * m.core, .124 + .028 * m.core], [.37, (.166 - .012 * f + .022 * m.back) * d.sh, front + .008], [.55, .15 * d.sh, .1]];
+  const hang = (x, y, z) => { const q = (y - j.hipY) / d.torso; let i = 0; while (i < rows.length - 2 && q > rows[i + 1][0]) i++; const [q0, w0, d0] = rows[i], [q1, w1, d1] = rows[i + 1], u = Math.max(0, Math.min(1, (q - q0) / (q1 - q0))), k = u * u * (3 - 2 * u), W = w0 + (w1 - w0) * k + B0, D = d0 + (d1 - d0) * k + B0 + G0, fold = q < .3 ? .006 * Math.sin(Math.atan2(x, z) * 11) * Math.min(1, (.3 - q) * 3) : 0; return (Math.hypot(x / W, (z - .004) / D) - 1) * Math.min(W, D) - fold; };
   const skin = raw => {   // which bones move each point, and which muscle it belongs to
     const n = raw.pos.length / 3, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), mg = new Float32Array(n), near = new Float32Array(BONES.length);
     for (let i = 0; i < n; i++) {
@@ -148,12 +152,12 @@ export function sculpt(d, m, f, clothes = [], h = .0145) {
       let r;
       if (c.zone === 'arm') r = Math.max(arm - body, c.from * d.arm - u, u - c.to * d.arm);
       else {
-        const torso = body - arm + (c.sleeve ? 0 : .004), top = c.neck ? (y - j.hipY - (c.neck + Math.min(.12, Math.abs(x) * .55)) * d.torso) : y - c.to;
+        const torso = body - arm + (c.sleeve ? 0 : .004), top = c.neck ? (y - j.hipY - (c.neck + Math.min(.12, Math.abs(x) * .3)) * d.torso) : y - c.to;
         r = Math.max(c.sleeve ? Math.min(torso, u - c.sleeve * d.arm) : torso, top, c.from - y);
         if (c.open) r = Math.max(r, -(Math.abs(x) - c.open * Math.max(0, z > 0 ? 1 : -1)));
       }
-      const thick = c.t + (c.rough ? c.rough * noise(x * 34, y * 15, z * 34) : 0);
-      Q[o] = Math.max(F[o] - thick, r);
+      const thick = c.t + (c.hang === 0 && y < j.hipY + .045 ? .022 : 0) + (c.rough ? c.rough * noise(x * 34, y * 15, z * 34) : 0);
+      Q[o] = Math.max(c.hang == null ? F[o] - thick : Math.min(F[o] - thick, hang(x, y, z) - c.hang), r);
     }
     out.clothes[c.id] = skin(net(Q, g));
   }
