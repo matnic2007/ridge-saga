@@ -1,13 +1,16 @@
-// The music under the story, written as notes and played live. One tune runs through everything: the wolf's.
+// The music. Finished recordings with real instruments live in music/ (made by tools/score-render.mjs from the notes below).
+// If one can't be loaded, the same notes are played live instead, so it's never silent. One tune runs through everything: the wolf's.
 // It is whole while she's alive, broken when she isn't, and it comes back as a war song.
-import { bus } from './sound.js';
+import { bus, anthem } from './sound.js';
+import { MUSIC } from './music.js';
 
 const HZ = m => 440 * 2 ** ((m - 69) / 12);
 // The tune, in 3/4: [note, beats]. 0 is a rest. Sixteen bars.
-const TUNE = [[69, 2], [74, 1], [78, 2], [76, 1], [74, 2], [71, 1], [69, 3], [69, 2], [74, 1], [78, 1.5], [79, .5], [78, 1], [76, 2], [74, 1], [76, 3], [83, 2], [81, 1], [78, 2], [74, 1], [76, 1], [78, 1], [79, 1], [81, 3], [78, 2], [76, 1], [74, 2], [71, 1], [69, 1], [74, 1], [76, 1], [74, 3]];
-const HARM = [[50, 57, 62, 66], [47, 54, 62, 66], [43, 55, 59, 62], [45, 52, 61, 64], [50, 57, 62, 66], [47, 54, 62, 66], [43, 55, 59, 62], [45, 52, 61, 64], [43, 55, 59, 62], [42, 54, 57, 62], [40, 52, 55, 59], [45, 52, 57, 61], [47, 54, 59, 62], [43, 55, 59, 62], [45, 52, 57, 64], [50, 57, 62, 66]];
+export const TUNE = [[69, 2], [74, 1], [78, 2], [76, 1], [74, 2], [71, 1], [69, 3], [69, 2], [74, 1], [78, 1.5], [79, .5], [78, 1], [76, 2], [74, 1], [76, 3], [83, 2], [81, 1], [78, 2], [74, 1], [76, 1], [78, 1], [79, 1], [81, 3], [78, 2], [76, 1], [74, 2], [71, 1], [69, 1], [74, 1], [76, 1], [74, 3]];
+export const HARM = [[50, 57, 62, 66], [47, 54, 62, 66], [43, 55, 59, 62], [45, 52, 61, 64], [50, 57, 62, 66], [47, 54, 62, 66], [43, 55, 59, 62], [45, 52, 61, 64], [43, 55, 59, 62], [42, 54, 57, 62], [40, 52, 55, 59], [45, 52, 57, 61], [47, 54, 59, 62], [43, 55, 59, 62], [45, 52, 57, 64], [50, 57, 62, 66]];
 const sad = m => ({ 6: m - 1, 11: m - 1, 1: m }[m % 12] ?? m);   // F sharp and B fall, and the tune is in a minor key
-const bars = (t, n = 3) => { const out = []; let b = [], at = 0; for (const [m, d] of t) { b.push([m, at, d]); at += d; if (at >= n - .01) { out.push(b); b = []; at = 0; } } return out; }, MEL = bars(TUNE), LOW = HARM.map(c => c.map(sad)), SADMEL = MEL.map(b => b.map(([m, a, d]) => [sad(m), a, d]));
+const bars = (t, n = 3) => { const out = []; let b = [], at = 0; for (const [m, d] of t) { b.push([m, at, d]); at += d; if (at >= n - .01) { out.push(b); b = []; at = 0; } } return out; };
+export const MEL = bars(TUNE), LOW = HARM.map(c => c.map(sad)), SADMEL = MEL.map(b => b.map(([m, a, d]) => [sad(m), a, d]));
 
 // ---------- Instruments ----------
 let verb = null, pluck = {}, cur = null, want = '', timer = 0;
@@ -53,14 +56,26 @@ export const CUES = {
   home: [70, 3, (n, b) => { const k = b % 16, c = HARM[k]; roll(n, c, .12); pad(n, c, .026); n('choir', c[2], 0, 3, .045); sing(n, b % 32 < 16 ? 'bow' : 'flute', MEL[k], .09); if (b > 7) n('drum', 38, 0, 1, .14); }],
 };
 function start(c, music, name) { const g = c.createGain(), w = c.createGain(); g.gain.value = w.gain.value = 2.8; g.connect(music); w.connect(verb); return { name, bar: 0, at: c.currentTime + .06, G: { dry: g, wet: w } }; }
-function one(c, S) { const [bpm, L, f] = CUES[S.name], q = 60 / bpm; f((who, m, at, d, v, ...o) => I[who](c, S.G, m, S.at + at * q + (who === 'harp' || who === 'flute' ? Math.random() * .012 : 0), d * q, v, ...o), S.bar); S.bar++; S.at += L * q; }
+function one(c, S) { const [bpm, L, f] = CUES[S.cue || S.name], q = 60 / bpm; f((who, m, at, d, v, ...o) => I[who](c, S.G, m, S.at + at * q + (who === 'harp' || who === 'flute' ? Math.random() * .012 : 0), d * q, v, ...o), S.bar); S.bar++; S.at += L * q; }
+// How loud each piece sits. Camp is always there, so it's barely there.
+const LOUD = { camp: .36, fight: 1, boss: 1.1, dread: .95, door: 1.15, loss: .95, memory: .8, cold: .85, sleep: .85, up: 1.4, won: 1.4, climb: 1.4 }, SAME = { beaten: 'loss' }, LIVE = { fight: 'door', boss: 'dread' };
+const got = new Map(), bad = new Set(); let on1 = null, duck = 0;
+const fetchIt = (c, k) => { if (!MUSIC[k] || got.has(k) || bad.has(k)) return; got.set(k, null); fetch(`music/${k}.m4a`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(d => new Promise((ok, no) => c.decodeAudioData(d, ok, no))).then(d => { got.set(k, d); for (const q of got.keys()) if (got.size > 7 && !['camp', 'fight', k, want].includes(q) && got.get(q)) { got.delete(q); } pump(); }).catch(() => { got.delete(k); bad.add(k); setTimeout(() => bad.delete(k), 30000); pump(); }); };
+// Get pieces ready before they're needed
+export const ready = (...k) => { const B = bus(); if (B?.on.music) for (const q of k) fetchIt(B.ctx, SAME[q] || q); };
+const drop = (c, quick) => { if (on1) { const o = on1; on1 = null; o.g.gain.cancelScheduledValues(c.currentTime); o.g.gain.setTargetAtTime(0, c.currentTime, quick ? .07 : .5); setTimeout(() => { try { o.s.stop(); } catch { /* never started */ } o.g.disconnect(); }, quick ? 700 : 3500); } if (cur) { const G = cur.G; cur = null; for (const g of [G.dry, G.wet]) g.gain.setTargetAtTime(0, c.currentTime, quick ? .07 : .5); setTimeout(() => { G.dry.disconnect(); G.wet.disconnect(); }, 4500); } };
 function pump() {
-  const B = bus(); if (!B || B.ctx.state !== 'running') return; const c = B.ctx; setup(c, B.music);
-  if (cur && cur.name !== want) { const t = c.currentTime, G = cur.G; for (const g of [G.dry, G.wet]) { g.gain.setTargetAtTime(0, t, want === 'hush' ? .12 : .55); } setTimeout(() => { G.dry.disconnect(); G.wet.disconnect(); }, 4500); cur = null; }
-  if (!want || !B.on.music) return; cur ??= start(c, B.music, want); if (cur.at < c.currentTime - 1) cur.at = c.currentTime + .05; while (cur.at < c.currentTime + .5) one(c, cur);
+  const B = bus(); if (!B || B.ctx.state !== 'running') return; const c = B.ctx, k = B.on.music && want !== 'hush' ? want : '', now = on1?.name || cur?.name || ''; if (now && now !== k) drop(c, want === 'hush' || k === 'fight' || k === 'boss'); if (!k) return;
+  if (on1) { const v = (LOUD[k] ?? 1) * (document.hidden ? 0 : c.currentTime < duck ? .3 : 1); if (Math.abs(v - on1.v) > .01) { on1.v = v; on1.g.gain.cancelScheduledValues(c.currentTime); on1.g.gain.setTargetAtTime(v, c.currentTime, .35); } return; }
+  const d = got.get(k); if (d) { if (cur) drop(c); const s = c.createBufferSource(), g = c.createGain(), v = LOUD[k] ?? 1, M = MUSIC[k]; s.buffer = d; s.loop = true; s.loopStart = M.a; s.loopEnd = M.b; g.gain.setValueAtTime(0, c.currentTime); g.gain.setTargetAtTime(v, c.currentTime, k === 'camp' ? 1.6 : k === 'fight' || k === 'boss' ? .08 : .3); s.connect(g).connect(B.music); s.start(c.currentTime + .03); on1 = { name: k, s, g, v }; return; }
+  if (MUSIC[k] && !bad.has(k)) return fetchIt(c, k); setup(c, B.music); const n = CUES[k] ? k : LIVE[k]; if (!n) return; if (!cur) { cur = start(c, B.music, n); cur.cue = n; cur.name = k; } if (cur.at < c.currentTime - 1) cur.at = c.currentTime + .05; while (cur.at < c.currentTime + .5) one(c, cur);
 }
 // Change what's playing. '' fades to nothing. Asking for what is already playing lets it carry on.
-export function score(name) { want = name || ''; if (want && !timer) timer = setInterval(pump, 110); pump(); if (!want && timer) { clearInterval(timer); timer = 0; } }
+export function score(name) { want = SAME[name] || name || ''; timer ||= setInterval(pump, 110); pump(); }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', pump);
+// A short piece that plays once over the top: 'up' for getting up, 'climb' for the montage, 'won' for a win
+export function sting(k, beats, step) { const B = bus(); if (!B || !B.on.music || B.ctx.state !== 'running') return; const c = B.ctx, d = got.get(k); if (!d) { fetchIt(c, k); return anthem(beats, step); } const s = c.createBufferSource(), g = c.createGain(); g.gain.value = LOUD[k]; s.buffer = d; s.connect(g).connect(B.music); s.start(); duck = c.currentTime + beats * step + 1.5; pump(); }
+export const playing = () => ({ want, file: on1?.name, live: cur?.cue, have: [...got].filter(([, v]) => v).map(([k]) => k) });
 // The whole of one cue as sound data, for checking levels without speakers.
 export async function bounce(name, secs = 20, sr = 44100) { const c = new OfflineAudioContext(2, sr * secs, sr), m = c.createGain(), k = [verb, pluck, nb]; m.gain.value = .5; m.connect(c.destination); verb = null; setup(c, m); const S = start(c, m, name); while (S.at < secs) one(c, S); const b = await c.startRendering(); [verb, pluck, nb] = k; return b; }
 

@@ -95,6 +95,7 @@ export class Story {
   foe(id, x, z, ry) { const h = makeFoe(id); h.group.position.set(x, 0, z); h.group.rotation.y = ry; this.world.scene.add(h.group); this.foes.push(h); return h; }
   prop(o) { this.world.scene.add(o); this.props.push(o); return o; }
   clear() { for (const o of [...this.men, ...this.wolves, ...this.foes]) o.free(); for (const p of this.props) { p.removeFromParent(); p.traverse(o => { o.geometry?.dispose(); [o.material].flat().forEach(m => m?.dispose?.()); }); } this.men = []; this.acts = []; this.wolves = []; this.foes = []; this.props = []; if (this.world.stump) this.world.stump.visible = false; }
+  cues() { return [...new Set(this.reel.map(S => S.music).filter(m => m && m !== 'hush'))].slice(0, 5); }
   next() {   // the next line, or the next shot
     if (this.shot && this.i + 1 < this.shot.lines.length) { this.i++; this.lt = 0; this.shot.line?.(this.c || this, this.i); this.onLine?.(); return; }
     if (this.shot?.end) sfx.crit(); if (this.n + 1 >= this.reel.length) { this.over = true; this.onLine?.(); return; } this.go(this.n + 1);

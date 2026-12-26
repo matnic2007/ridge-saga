@@ -119,3 +119,8 @@ export function campfire() {   // stones, crossed logs with glowing ends, fire
 }
 export function mist(E, c, n = 9, op = .2, z0 = -3) { const S = []; for (let i = 0; i < n; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: tex.puff(), color: c, transparent: true, opacity: op, depthWrite: false, fog: false })); s.scale.set(13 + (i % 3) * 5, 3.2 + (i % 4) * .9, 1); s.position.set((i * 7.3 % 26) - 13, .7 + (i % 3) * .35, z0 - (i * 3.7 % 12)); E.add(s); S.push(s); } return (t, dt) => { S.forEach((s, i) => { s.position.x += dt * (.12 + (i % 4) * .05); if (s.position.x > 17) s.position.x = -17; }); }; }
 export { put };
+// One tree on its own, for felling: feet at the origin. A separate trunk, because the one in the forest is thin and never seen up close.
+export function fir(seed, r, h, cols, snow = 0) {
+  let k = seed * 16807 + 11; const R = () => (k = (k * 16807) % 2147483647) / 2147483647, g = new T.Group(), s = h / 5.4, m = wind(new T.MeshStandardMaterial({ vertexColors: true, color: C(cols[0]).lerp(C(cols[1]), .3), alphaMap: tex.branch(), alphaTest: .34, roughness: .9, side: T.DoubleSide }), 'float q=position.y*.012+length(position.xz)*.018;transformed.x+=w*q;transformed.y+=w*q*.3*length(position.xz);', 'pine');
+  const top = new T.InstancedMesh(pineGeo(R, 23, 9, snow), m, 1); top.setMatrixAt(0, new T.Matrix4()); top.castShadow = top.receiveShadow = true; top.frustumCulled = false; top.position.y = h * .16; g.add(top); top.scale.set(s * .92, s * .84, s * .92); put(g, new T.CylinderGeometry(r * .5, r, h * .5, 16, 6), mat('wood', '#5b4330', 1, 3), 0, h * .25, 0); return g;
+}
