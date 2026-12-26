@@ -1,70 +1,19 @@
-// Run with: node prototype/game.test.js
-const assert = require('node:assert'), G = require('./game.js');
-const mk = () => ({ ...G.fresh(0), ready: true });
-
-// Plays whole rounds the way the page does.
-function round(s, d, m) {
-  if (!s.play || s.play.m !== m) G.begin(s, m, false, d);
-  let won = null;
-  for (let i = 0; i < G.steps(s.play); i++) { s.play.i = i; won = G.doSet(s, d).won; if (won) break; }
-  s.play.i = 0; s.play.r++;
-  G.bank(s, d, 1, m);
-  if (won) s.play = null;
-  return won;
+// Run with: node game.test.js
+import assert from 'node:assert'; import * as G from './game.js'; import { MOVES, ANIM } from './moves.js';
+const r = G.rng(5), H = 36e5;
+for (const [id, m] of Object.entries(MOVES)) { assert.ok(m.anim, id); assert.ok(m.n || m.s, id); for (const u of [0, .2, .5, .9]) { const p = m.anim(u); assert.ok(p.hip.every(Number.isFinite) && p.hl.slice(0, 3).every(Number.isFinite), id); } }
+const mk = () => { const s = G.fresh(0); s.made = true; s.kinds = ['dumbbell', 'kettlebell']; s.weights.lb = { dumbbell: [10, 20, 30], kettlebell: [26] }; s.pair = true; s.swings = true; return s; };
+for (const min of [5, 15, 25]) { const p = G.plan(mk(), min, 10, r); console.log(min, 'min:', p.sets.length, 'sets,', Math.round(p.secs / 60 * 10) / 10, 'min', p.sets.join(' ')); assert.ok(p.secs < min * 60 * 1.25 && p.sets.length >= 3); }
+// play for weeks
+for (const [name, days, min] of [['easy   2x5 ', [0, 3], 5], ['usual  3x15', [0, 2, 4], 15], ['keen   4x15', [0, 1, 3, 5], 15], ['fierce 6x25', [0, 1, 2, 3, 4, 5], 25]]) {
+  const s = mk(), won = []; let hit = 0, first = '';
+  for (let d = 0; d < 56; d++) { const now = d * 24 * H + 18 * H; if (d % 7 === 6) { G.walkEnd(s, 15, d, now); continue; } if (!days.includes(d % 7)) continue; const p = G.plan(s, min, d, r), pats = []; let boss = G.bossOpen(s), foe = boss ? G.bossOf(s) : G.foeAt(s), hp = foe.hp - (boss ? s.wound : 0);
+    p.sets.forEach((id, i) => { const m = MOVES[id], n = G.target(s, id) * (m.side ? 2 : 1); let ups = 0; for (let k = 0; k < n; k++) ups += G.gain(s, G.repGain(s, id, k, n, { now, min, done: i, twist: {}, tired: G.setsToday(s, d) >= 26 })).ups.length; if (d === 0 && i === 0) first = `first set levels: ${ups}`; pats.push(G.logSet(s, id, d, now)); if (i === 2 && r() < .3) G.rate(s, id, 1); hp -= 3.3; if (boss) s.wound += 3.3; if (hp <= 0) { G.slay(s, foe, boss); if (boss) won.push(d + 1); boss = G.bossOpen(s); foe = boss ? G.bossOf(s) : G.foeAt(s); hp = foe.hp; } });
+    G.markTrained(s, pats, now); const c = G.chest(s, {}, r).find(c => c.item); if (c) { G.take(s, c); const it = G.ITEMS[c.item], w = s.worn[it.slot]; if (!w || G.ITEMS[w].r < it.r) s.worn[it.slot] = c.item; }
+    if (d < 7 && d === days[0]) console.log(name, 'day 1: level', G.level(s), 'power', G.power(s), first, 'arms', G.size(s.mus.arms).toFixed(2), 'legs', G.size(s.mus.legs).toFixed(2)); if (d === 13 || (d > 13 && !s._t)) { s._t = 1; console.log(name, '2 wks: level', G.level(s), 'power', G.power(s), 'size', G.size(s.mus.back).toFixed(2), 'items', s.items.length); } }
+  const wk = G.weekSets(s, 55); console.log(name, 'bosses on days', won.join(' '), '| 8 wks: level', G.level(s), 'size', G.size(s.mus.back).toFixed(2), 'coins', s.coins, JSON.stringify(wk));
 }
-function simulate(days, rounds, length) {
-  const s = mk(), beaten = []; let d = 100;
-  for (; d < 100 + length; d++) {
-    if (!days.includes((d - 100) % 7)) continue;
-    const m = G.bossReady(s) ? 'boss' : G.choices(s, d)[0];
-    for (let k = 0; k < rounds; k++) { const w = round(s, d, G.bossReady(s) ? 'boss' : m === 'boss' ? 'hunt' : m); if (w) { beaten.push(`${w.id} day ${d - 99}`); const due = G.runeDue(s); if (due) s.runes.push(due[0]); } }
-    s.play = null; s.turn++; s.spin++;
-  }
-  return { s, beaten };
-}
-for (const [name, days, rounds] of [['strong', [0, 1, 3, 5], 3], ['decent', [0, 2, 4], 3], ['rough', [0, 3], 2], ['max', [0, 1, 2, 3, 4, 5], 4]]) {
-  const a = simulate(days, rounds, 14), b = simulate(days, rounds, 35);
-  console.log(name.padEnd(7), 'after 14 days: power', G.power(a.s), 'gear', G.craft(a.s.total).i, '|', b.beaten.slice(0, 5).join(', '));
-}
-
-// Balance: two rounds of anything cover all seven patterns, arms twice
-for (const m of [...Object.keys(G.MISSIONS).filter(m => G.MISSIONS[m].lift), 'hunt', 'boss']) {
-  const s = mk(); round(s, 100, m); round(s, 100, m);
-  assert.deepEqual(G.week(s, 100), { squat: 1, hinge: 1, push: 1, pull: 1, arms: 2, carry: 1, core: 1 }, m);
-}
-// One round a day still balances out
-let s = mk(); for (let d = 100; d < 106; d++) { round(s, d, 'hunt'); s.play = null; s.turn++; }
-assert.deepEqual(G.week(s, 105), { squat: 3, hinge: 3, push: 3, pull: 3, arms: 6, carry: 3, core: 3 });
-
-// Every slot's moves exist and share a pattern; every move has a picture-worthy definition
-for (const [k, l] of Object.entries(G.SLOTS)) for (const [, id] of l) { assert(G.MOVES[id], id); assert.equal(G.MOVES[id].pat, G.MOVES[l[0][1]].pat); assert(G.MOVES[id].n || G.MOVES[id].secs); if (G.MOVES[id].bell && id !== 'swing') assert(G.MOVES[id].bare, id); }
-
-// Daily cap, rest bonus, and choices are always two different things
-s = mk(); G.bank(s, 100, 3, 'hunt'); assert.equal(G.bank(s, 100, 3, 'hunt').gain, 1); assert.equal(G.bank(s, 100, 1, 'hunt'), null);
-assert.equal(G.bank(s, 101, 1, 'trail').rested, false); assert.equal(G.bank(s, 103, 1, 'trail').rested, true);
-for (let beat = 0; beat < 5; beat++) for (let spin = 0; spin < 12; spin++) for (const lastLift of [null, 9]) { const c = G.choices({ ...mk(), beat, spin, lastLift }, 10); assert.notEqual(c[0], c[1]); }
-
-// Bosses are locked until there is enough Power, and wounds are kept between days
-s = mk(); assert.equal(G.bossReady(s), false); s.pow.might = 45; assert.equal(G.bossReady(s), true);
-round(s, 100, 'boss'); s.play = null; assert.equal(s.wound, 4); assert.equal(round(s, 104, 'boss').id, 'keeper'); assert.equal(s.beat, 1); assert.equal(s.wound, 0); assert.deepEqual(G.runeDue(s), ['rest', 'hunter']);
-
-// Swap, ban and learn
-s = mk(); s.gear = ['dumbbell']; G.begin(s, 'hunt', false, 100); const a = G.step(s, 100).id; s.play.sw = 1; assert.notEqual(G.step(s, 100).id, a);
-s.ban = ['squat', 'airsquat']; assert.deepEqual(G.pool(s, 'squat'), ['split']); s.learn = ['lunge']; assert.deepEqual(G.pool(s, 'squat'), ['split', 'lunge']);
-s.ban = ['curl', 'hammercurl']; assert.equal(G.pool(s, 'bi').length, 2);
-// After pain, that pattern becomes marching for the day
-s.skip = { day: 100, ids: ['split'] }; s.play.sw = 0; assert.equal(G.step(s, 100).id, 'march'); assert.notEqual(G.step(s, 101).id, 'march');
-
-// Weights
-s = mk(); s.gear = ['dumbbell', 'kettlebell']; s.weights.lb = { dumbbell: [10, 20, 30], kettlebell: [26] }; s.pair = true; s.pick.carry = 'dumbbell:20:lb';
-assert.equal(G.weight(s, 'ohp').w, 10); G.rate(s, ['carry'], 1); assert.equal(G.weight(s, 'carry').w, 30); G.rate(s, ['carry'], 0); assert.equal(G.weight(s, 'carry').w, 30);
-s.pick.curl = 'dumbbell:30:lb'; G.rate(s, ['curl'], 1); assert.equal(G.move(s, 'curl').n, 12); G.rate(s, ['curl'], -1); assert.equal(G.move(s, 'curl').n, 10);
-
-// Saves: round trip, older saves, and junk
-G.begin(s, 'hunt', false, 100); G.doSet(s, 100); s.notes = 'hi <b>'; s.reps = { curl: 1 };
-assert.deepEqual(G.clean(JSON.parse(JSON.stringify(s)), 0), s);
-const old = G.clean({ v: 1, ready: true, gear: ['dumbbell'], total: 5, finds: 2, log: [{ day: 5, loads: 2, did: ['copper'], pats: { hinge: 2, push: 1 } }], play: { m: 'copper', i: 2, banked: 0 } }, 0);
-assert.equal(old.total, 5); assert.equal(old.pow.legs, 2); assert.equal(old.pow.might, 1); assert.equal(old.play, null); assert.equal(G.craft(old.total).id, 'shield');
-const bad = G.clean({ v: 1, era: 2, total: '<b>', runes: ['constructor'], kills: { varg: '<i>' }, log: [{ feel: '<img>', did: ['toString'] }], play: { m: '__proto__' } }, 0);
-assert.equal(bad.total, 0); assert.deepEqual(bad.runes, []); assert.equal(bad.kills.varg, 0); assert.equal(bad.play, null); assert.deepEqual(bad.log[0].did, []);
-console.log('ok', Object.keys(G.MOVES).length - 2, 'exercises');
+assert.deepEqual(G.clean(JSON.parse(JSON.stringify(mk())), 1).weights, mk().weights);
+const bad = G.clean({ v: 3, xp: '<b>', items: ['constructor', 'gold'], worn: { helm: 'club', weapon: '__proto__' }, days: [{ d: 'x' }, null], name: { a: 1 }, perks: ['toString'], camp: { fire: 99 }, quests: { day: 1, ids: ['nope'] } }, 1); assert.equal(bad.xp, 0); assert.ok(bad.items.includes('gold')); assert.equal(bad.worn.helm, undefined); assert.equal(bad.name, ''); assert.equal(bad.camp.fire, 2); assert.equal(bad.days.length, 0);
+const old = G.clean({ v: 1, gear: ['dumbbell'], weights: { lb: { dumbbell: [15] } }, pow: { might: 20, legs: 10, grit: 5 }, total: 6, notes: 'hi' }, 1); assert.equal(old.weights.lb.dumbbell[0], 15); assert.ok(G.level(old) > 1); assert.equal(old.notes, 'hi'); assert.equal(old.made, false);
+assert.equal(G.clean('x', 1), null); console.log('all good,', Object.keys(MOVES).length, 'exercises,', Object.keys(G.ITEMS).length, 'items');

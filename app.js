@@ -1,370 +1,260 @@
-// Screens, saving and the timer. Open the page with #sandbox for a separate test save with time travel.
-{
-  const G = Game, app = document.getElementById('app');
-  const sandbox = location.hash === '#sandbox';
-  const KEY = sandbox ? 'quarry-sandbox' : 'quarry-save';
-  let shift = 0;                       // sandbox only: days skipped ahead
-  const now = () => Date.now() + shift * 864e5;
-  const today = () => G.dayOf(now());
+// Ridge Saga: screens and the live workout.
+import { World, makeFoe, PLACES, FOES } from './world.js';
+import { Hero, SKINS, HAIRS, DYES, LOOKS, weight } from './hero.js';
+import { MOVES, PATS, ACT, ANIM, WARM, flip } from './moves.js';
+import * as G from './game.js';
+import { sfx, beat, say, hush, buzz, wake, audio } from './sound.js';
 
-  let s = null, view = 'home', last = null, undo = null, note = '', warmEnd = null, rated = '', tab = 'squat', struck = false, flash = '';
+const $ = q => document.querySelector(q), ui = $('#ui'), fx = $('#fx'), sandbox = location.hash === '#sandbox', KEY = sandbox ? 'saga3-test' : 'saga3';
+let shift = 0, speed = 1; const now = () => Date.now() + shift * 864e5, today = () => G.dayOf(now()), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+let s = G.clean(read(KEY), now()) || (!sandbox && G.clean(read('quarry-save'), now())) || G.fresh(now()), saveOk = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); saveOk = true; } catch { saveOk = false; } Object.assign(audio, s.set); };
+Object.assign(audio, s.set);
 
-  // ---------- Saving: this browser first, then the person's private cloud copy when there is one ----------
-  let cloud = null, writing = false, dirty = false, saved = 'device';
-  const readLocal = () => { try { return G.clean(JSON.parse(localStorage.getItem(KEY)), now()); } catch { return null; } };
-  function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
-  function save() {
-    s.updated = Math.max(Date.now(), s.updated + 1);
-    if (!writeLocal() && !cloud) saved = 'none';
-    push();
-  }
-  async function push() {
-    if (!cloud) return;
-    dirty = true;
-    if (writing) return;
-    writing = true;
-    while (dirty) {
-      dirty = false;
-      try { await cloud.set(JSON.parse(JSON.stringify(s))); saved = 'cloud'; }
-      catch { saved = 'device'; break; }
-    }
-    writing = false;
-  }
-  async function connect() {
-    if (sandbox || !self.claude?.use) return;
-    try {
-      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-      const id = db && user && await user.id();
-      if (!id) return;
-      const ref = db.doc('data/users/' + id + '/save');
-      const snap = await ref.get();
-      if (snap.metadata?.fromCache) return;   // not a real answer, so never write over what may be there
-      const theirs = snap.exists ? G.clean(snap.data(), now()) : null;
-      if (snap.exists && !theirs) return;     // a save this version can't read: leave it alone
-      cloud = ref; saved = 'cloud';
-      const best = G.newer(s?.ready ? s : null, theirs);
-      if (best && best !== s) { s = best; writeLocal(); view = s.play ? 'play' : s.ready ? 'home' : 'setup'; last = undo = null; if (booted) render(); }
-      else if (s?.ready) push();
-    } catch { /* stay on this device */ }
-  }
+// ---------- Stage ----------
+let world; try { world = new World($('#world')); } catch (e) { ui.innerHTML = '<div class="fail"><h1>Ridge Saga</h1><p>This browser can’t show 3D right now. Try updating it, or open the game in Chrome or Safari.</p></div>'; throw e; }
+let hero, foe = null, view = 'home', tab = '', T = null, act = { f: ACT.hips, t: 0, len: 4 }, foeAct = null, spin = 0, slide = [];
+const wearNow = () => G.wear(s, DYES), lookNow = () => ({ ...s.look, paintC: DYES[s.look.paintC] });
+function dress(muscle = G.sizes(s), weapon = true) { const w = wearNow(); if (!weapon) w.weapon = ''; const o = { muscle, frame: s.frame, look: lookNow(), wear: w }; if (!hero) { hero = new Hero(o); world.scene.add(hero.group); } else hero.build(o); hero.muscleNow = muscle; }
+const homePlace = () => { const h = new Date(now()).getHours(); return h < 5 || h > 20 ? 'night' : h < 9 ? 'dawn' : h < 17 ? 'day' : 'dusk'; };
+function goHome() { world.setPlace(homePlace(), s.camp); dropFoe(); hero.setProps([]); hero.group.position.set(0, 0, 0); hero.group.rotation.set(0, 0, 0); hero.setWeapon(wearNow().weapon, wearNow().weaponC); hero.glow.value.fill(0); world.stump.visible = false; play(ACT.hips, 4); }
+function dropFoe() { if (foe) { world.scene.remove(foe.group); foe.free(); foe = null; foeAct = null; } }
+function summon(id) { dropFoe(); foe = makeFoe(id); world.scene.add(foe.group); foeAct = { f: ACT.guard, t: Math.random(), len: 2.4 }; }
+const play = (f, len, then) => { act = { f, t: 0, len, then }; }, foePlay = (f, len, then) => { foeAct = { f, t: 0, len, then }; };
+const moveTo = (o, x, z, ry, d = .45) => { slide = slide.filter(q => q.o !== o); let turn = ry - o.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); slide.push({ o, x0: o.position.x, z0: o.position.z, r0: o.rotation.y, x, z, turn, t: 0, d }); };
 
-  // ---------- Small pieces ----------
-  const loads = n => n === 1 ? '1 load' : n + ' loads';
-  const notches = (have, cost) => `<div class="notch" style="--n:${cost}" role="img" aria-label="${have} of ${cost} loads">${Array.from({ length: cost }, (_, i) => `<i${i < have ? ' class="on"' : ''}></i>`).join('')}</div>`;
-  const clock = t => t >= 60 ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : String(t);
-  const head = (t, back = 'home') => `<div class="top"><h1 tabindex="-1">${t}</h1><button class="link" data-a="${back}">Back</button></div>`;
-  const dateOf = d => new Date(d * 864e5).toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-  const didName = m => ({ own: 'Own workout', hunt: 'Hunt', boss: 'Boss fight' })[m] || G.MISSIONS[m].name;
-  const kitOf = x => !x.loaded ? '' : x.weight ? x.weight.k : s.gear[0] || 'bag';
-  const sizeText = w => `${w.two ? 'Two ' : ''}${w.w} ${s.unit} ${w.k}${w.two ? 's' : ''}`;
-  const bar = (f, cls = '') => `<div class="track ${cls}"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%"></i></div>`;
-  const balance = () => {
-    const w = G.week(s, today()), top = Math.max(4, ...Object.values(w));
-    return `<div class="bal">${Object.entries(G.PATS).map(([k, n]) => `<span>${n}</span>${bar(w[k] / top)}<b>${w[k]}</b>`).join('')}</div>`;
-  };
-  const opt = (a, v, on, t) => `<button data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${t}</button>`;
-  const cur = () => G.step(s, today());
-  // Who the current session is fighting, if anyone.
-  const enemy = () => {
-    if (s.play.m === 'hunt') { const f = G.foe(s); return { ...f, left: f.hp - s.hunt }; }
-    if (s.play.m === 'boss') { const b = G.boss(s); return { ...b, left: b.hp - s.wound }; }
-    return null;
-  };
-  const bgOf = m => G.MISSIONS[m]?.bg || G.REALMS[G.realm(s)].bg;
-  const hits = n => n === 1 ? '1 hit left' : n + ' hits left';
+// ---------- Little helpers ----------
+const icon = { coin: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#ffc145"/><path d="M7 14V6l6 4M7 11l5 3" stroke="#8a5a10" stroke-width="1.8" fill="none"/></svg>', bolt: '<svg viewBox="0 0 20 20"><path fill="#ff7a45" d="M11.5 1 4 11.5h4.5L7.5 19 16 8h-5z"/></svg>', gear: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 2h4l.6 2.9 2 .9 2.5-1.6 2.8 2.8-1.6 2.5.8 2 2.9.6v4l-2.9.6-.8 2 1.6 2.4-2.8 2.9-2.5-1.7-2 .9L14 24h-4l-.6-2.8-2-.9-2.5 1.7L2.100 19l1.600-2.400-.8-2L0 14v-4l2.900-.6.8-2L2.100 5 4.900 2.200l2.500 1.600 2-.9z" transform="scale(.92) translate(1 0)"/><circle cx="12" cy="12" r="3.600" fill="#0d1522"/></svg>' };
+const bar = (f, c = '') => `<i class="bar ${c}"><b style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></b></i>`;
+const seg = (a, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
+const chip = (a, v, on, t, st = '') => `<button class="chip" data-a="${a}" data-v="${v}" aria-pressed="${!!on}" ${st}>${t}</button>`;
+const swatch = (a, list, cur, label) => `<div class="sw">${list.map((c, i) => `<button data-a="${a}" data-v="${i}" aria-pressed="${i === cur}" aria-label="${label} ${i + 1}" style="background:${c}"></button>`).join('')}</div>`;
+const popAt = (x, y, html, cls = '') => { const d = document.createElement('div'); d.className = 'pop ' + cls; d.style.left = x + 'px'; d.style.top = y + 'px'; d.innerHTML = html; fx.append(d); setTimeout(() => d.remove(), 1300); while (fx.children.length > 14) fx.firstChild.remove(); };
+const pop = (v, html, cls) => { const [x, y] = world.screen(...v); popAt(Math.max(60, Math.min(innerWidth - 60, x)), y, html, cls); };
+let toastT; const toast = (html, ms = 2600) => { const t = $('#toast'); t.innerHTML = html; t.className = 'on'; clearTimeout(toastT); toastT = setTimeout(() => { t.className = ''; }, ms); };
+const top = () => { const h = G.heroLevel(s.xp); return `<header class="hud"><button class="me" data-a="go" data-v="hero"><span class="ring" style="--p:${h.f}"><b>${h.l}</b></span><span><b>${esc(s.name || 'Wanderer')}</b><small>${G.title(h.l)}</small></span></button><span class="purse"><span title="Power">${icon.bolt}${G.power(s)}</span><span title="Coins">${icon.coin}${s.coins}</span><button data-a="go" data-v="more" aria-label="Settings">${icon.gear}</button></span></header>`; };
+const nav = () => `<nav>${[['home', 'Camp'], ['hero', 'Hero'], ['market', 'Market'], ['saga', 'Saga']].map(([v, t]) => `<button data-a="go" data-v="${v}" aria-current="${view === v}">${t}${v === 'hero' && G.points(s) > 0 ? '<em></em>' : ''}</button>`).join('')}</nav>`;
+const sheet = (html, cls = '') => `<section class="sheet ${cls}">${html}</section>`;
 
-  // ---------- Screens ----------
-  const screens = {
-    setup: () => `<div class="${s.ready ? '' : 'work'}">${s.ready ? '' : Art.stage({ bg: 'quarry', act: 'leap', foe: 'varg', label: 'A hooded wanderer leaps at a giant wolf' })}</div><div class="pad">
-        ${s.ready ? head('Your setup') : `<div><h1 tabindex="-1">Ridge Saga</h1><p>${G.REALMS[0].intro}</p></div><p class="soft">Every set you finish is a hit. Train to gain Power. Bosses only fall when you have enough.</p>`}
-        <h2>What do you have?</h2><div class="opts">${['dumbbell', 'kettlebell'].map(k => {
-          const on = s.gear.includes(k), mine = s.weights[s.unit][k], all = [...new Set([...G.SIZES[s.unit][k], ...mine])].sort((a, b) => a - b);
-          return opt('gear', k, on, k === 'dumbbell' ? 'Dumbbells' : 'Kettlebells') + (on ? `<fieldset class="sizes"><legend>Which sizes? Tap every one you own (${s.unit}).</legend>
-            <div class="chips">${all.map(w => `<button data-a="size" data-v="${k}:${w}" aria-pressed="${mine.includes(w)}" aria-label="${w} ${s.unit} ${k}">${w}</button>`).join('')}</div>
-            <div class="add"><input id="add-${k}" type="number" inputmode="decimal" min="1" max="200" step="0.5" placeholder="Other size" aria-label="Other ${k} size in ${s.unit}"><button data-a="addsize" data-v="${k}">Add</button></div>
-            ${k === 'dumbbell' ? opt('pair', '', s.pair, 'I have two of each') : opt('swings', '', s.swings, 'I already know how to do kettlebell swings')}</fieldset>` : '');
-        }).join('')}</div>
-        ${s.gear.length ? `<div class="row unit">${opt('unit', 'lb', s.unit === 'lb', 'Pounds')}${opt('unit', 'kg', s.unit === 'kg', 'Kilograms')}</div><p class="soft">Each exercise starts light and remembers what you choose.</p>` : '<p class="soft">Nothing? That works. You’ll get bodyweight and backpack versions.</p>'}
-        <h2>Your Viking</h2><div class="looks"><svg viewBox="-40 -128 80 134" aria-hidden="true"><g data-demo="walk"></g></svg><div class="opts">
-          <div class="chips tunics">${['Copper', 'Fjord blue', 'Heather', 'Gold'].map((n, i) => `<button data-a="tunic" data-v="${i}" aria-pressed="${s.look.color === i}" aria-label="${n} tunic" style="background:${Figure.TUNICS[i][0]}"></button>`).join('')}</div>${opt('beard', '', s.look.beard, 'Braided beard')}</div></div>
-        <p class="soft">If you have an injury or a health condition, check with a professional before starting. Stop anything that hurts.</p>
-        <button class="go" data-a="ready">${s.ready ? 'Save' : 'Step ashore'}</button></div>`,
-
-    home() {
-      const d = today(), c = G.craft(s.total), left = G.leftToday(s, d), p = G.power(s), b = G.boss(s), ready = p >= b.need, r = G.REALMS[G.realm(s)], away = s.last != null && d - s.last > 4;
-      const due = G.runeDue(s), foe = G.foe(s), bless = G.blessing(s, d), picks = G.choices(s, d);
-      const card = m => {
-        const hunt = m === 'hunt', t = G.twist(s, m), x = G.MISSIONS[m];
-        return `<div class="pick${hunt ? ' hunt' : ''}"><button class="main" data-a="play" data-v="${m}">${hunt ? Art.portrait(foe.id) : ''}<span><b>${hunt ? 'Hunt: ' + foe.name : x.name}</b>
-          <span class="soft">${hunt ? (s.hunt ? 'Wounded. ' : '') + hits(foe.hp - s.hunt) : x.lift ? G.preview(s, m, d).join(', ') : 'Walk or easy jog'}</span>${t ? `<span class="twist">${t}</span>` : ''}</span></button><button class="mini" data-a="mini" data-v="${m}" aria-label="${hunt ? foe.name : x.name}, two-minute version">Just 2 min</button></div>`;
-      };
-      return `<div class="work">${Art.camp({ realm: G.realm(s), bg: r.bg, place: r.name, boss: b.id, bossName: b.name, clear: p / b.need, act: left > 0 ? 'hammer' : 'cheer', kills: Object.values(s.kills).reduce((x, y) => x + y, 0) })}
-          <div class="tag">${r.name}</div></div>
-        <div class="pad">${note ? `<p class="twist" role="status">${note}</p>` : ''}${away ? '<p>Good to see you. Everything is right where you left it.</p>' : ''}
-        ${due ? `<section class="note"><h2>A rune is waiting</h2><p>Choose the one that suits how you live.</p><button class="go" data-a="runes">Choose your rune</button></section>` : ''}
-        <section class="power"><div class="top"><h1 tabindex="-1">${p} Power</h1><span class="soft">${G.rank(p)}</span></div>
-          ${bar(p / b.need, ready ? 'full' : '')}<p>${ready ? `<b>${b.name}</b> can be beaten now. ${s.wound ? 'It is still wounded: ' + hits(b.hp - s.wound) + '.' : b.line}` : `<b>${b.name}</b> falls at ${b.need}. ${b.need - p} to go.`}</p>
-          ${ready && left > 0 ? `<button class="go" data-a="play" data-v="boss">Fight ${b.name.replace(/^The /, 'the ')}</button>` : ready ? '<p class="soft">Rest tonight. Fight tomorrow.</p>' : ''}</section>
-        <section class="bench">${Art.item(c.id, c.have / c.cost)}<div class="meta"><h2>${c.name}</h2>${notches(c.have, c.cost)}<p>${c.cost - c.have === 1 ? 'One load left' : loads(c.cost - c.have) + ' left'}. <span class="gain">+${c.power} Power</span></p><p class="soft">${c.next}</p></div></section>
-        ${s.gear.length && !G.sizes(s).length ? '<div class="note"><b>Which weights do you have?</b><p>Add your sizes and each move will suggest one.</p><button class="alt" data-a="setup">Add my weights</button></div>' : ''}
-        ${left > 0 ? `<p>${G.isRested(s, d) ? '<span class="twist">You’re rested, so your first round pays extra.</span> ' : ''}Today’s blessing: <b>${G.PATS[bless]}</b> sets give double Power.</p>
-          <div class="picks">${picks.map(card).join('')}</div>
-          <div class="row three"><button class="alt" data-a="bored">I’m bored</button>${picks.includes('trail') ? '' : '<button class="alt" data-a="play" data-v="trail">Walk instead</button>'}<button class="alt" data-a="claim">Already did it</button></div>`
-        : `<section class="note"><h2>The forge is hot</h2><p>That’s a full day. Your muscles grow while you rest, and so does the pile of loot. Come back next time.</p></section>`}
-        <div class="row"><button class="link" data-a="saga">Saga</button><button class="link" data-a="hall">Exercises</button><button class="link" data-a="log">Camp log</button><button class="link" data-a="setup">Setup</button></div></div>`;
-    },
-
-    warm: () => `<div class="work">${Art.stage({ bg: bgOf(s.play.m), act: 'scout', label: 'Your character walks to the fight' })}</div><div class="pad fill"><div class="move"><h1 tabindex="-1">Warm up first</h1>
-        <div class="count"><div class="big" id="count">${warmEnd ? clock(remain(warmEnd)) : '1:00'}</div></div>
-        <p>March in place. Circle your arms. A few slow squats and hip hinges with no weight.</p><p class="soft">One minute now makes the first set feel much better.</p></div>
-        <div class="picks">${warmEnd ? '<button class="go" data-a="warmdone">I’m warm</button>' : '<button class="go" data-a="warmgo">Start</button><button class="alt" data-a="warmdone">I’m already warm</button>'}<button class="link" data-a="stop">Not now</button></div></div>`,
-
-    play() {
-      const p = s.play, x = cur(), n = G.steps(p), tw = G.twist(s, p.m), w = x.weight, e = enemy(), running = p.end != null, sides = x.side ? ' each side' : '';
-      const blessed = x.pat && x.pat === G.blessing(s, today());
-      return `<div class="work">${Art.stage({ bg: bgOf(p.m), act: x.act, foe: e?.id, struck, heap: Math.min(4, 1 + p.banked), label: 'Your character: ' + x.story })}
-          ${e ? `<div class="hp"><b>${e.name}</b><span>${hits(e.left)}</span>${bar(e.left / e.hp, 'blood')}</div>` : ''}${flash ? `<div class="flash" role="status">${flash}</div>` : ''}
-          <div class="tag">${x.story}</div><div class="dots" role="img" aria-label="Move ${p.i + 1} of ${n}">${Array.from({ length: n }, (_, i) => `<i${i <= p.i ? ' class="on"' : ''}></i>`).join('')}</div></div>
-        <div class="pad fill"><div class="move"><div class="movebar">${Art.demo({ id: x.id, label: x.name, kit: kitOf(x), pair: w?.two })}<div><h1 tabindex="-1">${x.name}</h1>
-          <div class="count"><div class="big" id="count">${x.secs ? clock(running ? remain(p.end) : x.secs) : x.n}</div><p class="soft">${x.secs ? (x.secs >= 60 ? 'minutes' : 'seconds') + sides : 'reps' + sides + (x.twice ? ', twice' : '')}</p></div></div></div>
-          ${w ? `<div class="stepper wt"><button data-a="wt" data-v="-1" aria-label="Lighter"${w.i ? '' : ' disabled'}>−</button><b aria-live="polite">${sizeText(w)}</b><button data-a="wt" data-v="1" aria-label="Heavier"${w.i < w.last ? '' : ' disabled'}>+</button></div>` : ''}
-          <p>${x.how}</p>${blessed ? '<p class="twist">Blessed today: double Power.</p>' : ''}${tw ? `<p class="twist">${tw}</p>` : ''}
-          <div class="row mid">${x.canEase ? `<button class="link" data-a="ease" data-v="${x.id}">${s.easy[x.id] ? 'Regular version' : 'Make it easier'}</button>` : ''}${x.options > 1 ? '<button class="link" data-a="swapmove">Swap this move</button>' : ''}</div></div>
-        <div class="picks">${x.secs && !running ? `<button class="go" data-a="start">Start</button><button class="alt" data-a="done">Done without the timer</button>` : `<button class="go" data-a="done">Done</button>`}
-          <div class="row"><button class="link" data-a="hurt">That hurt</button>${p.m === 'boss' ? '' : '<button class="link" data-a="swap">I’m bored</button>'}<button class="link" data-a="stop">Stop here</button></div></div></div>`;
-    },
-
-    hurt: () => `<div class="pad"><h1 tabindex="-1">Stop that move.</h1><p>Good call saying so. You won’t see that kind of move again today, and everything you’ve earned is safe.</p>
-      <p class="soft">If the pain is sharp, or it sticks around, end here and get it checked.</p>
-      <button class="go" data-a="end">End here, keep everything</button><button class="alt" data-a="gentle">Try something gentler</button></div>`,
-
-    reward() {
-      const r = last, c = r.made || G.craft(s.total), left = G.leftToday(s, today()), full = !!r.made, more = left > 0 && s.play;
-      const loaded = s.gear.length && (r.ids || []).some(id => G.move(s, id).loaded), slain = (r.slain || []).map(id => G.FOES[id].name.replace('The ', ''));
-      return `<div class="work short">${Art.stage({ bg: bgOf(r.m), act: 'cheer', heap: Math.min(4, r.count || r.gain), x: 120, label: 'Your character celebrates beside a loaded cart' })}</div>
-        <div class="pad reward ${full ? '' : 'tight'}">${Art.item(c.id, full ? 1 : c.have / c.cost)}
-        <h1 tabindex="-1">${full ? c.name + ', finished' : slain.length ? slain.join(' and ') + ' slain' : 'Round won'}</h1>
-        <p class="gains"><b>+${loads(r.gain + r.bonus)}</b><b>+${(r.power || 0) + (full ? r.made.power : 0)} Power</b></p>
-        ${full ? `<p>${c.done}</p>` : `${notches(c.have, c.cost)}<p>${c.name}: ${loads(c.cost - c.have)} to go</p>`}
-        ${r.rank ? `<p class="twist">New rank: ${r.rank}</p>` : ''}${r.rested ? '<p class="twist">Rest paid off with extra loot.</p>' : ''}
-        ${r.ready ? `<p class="twist">You are strong enough for ${G.boss(s).name} now.</p>` : ''}
-        ${r.find ? `<div class="note"><b>From the saga</b><p>${r.find}</p></div>` : ''}
-        ${loaded ? rated ? `<p class="twist" role="status">${rated}</p>` : `<div class="rate"><p>How were the weights?</p><div class="row">${[[-1, 'Too heavy'], [0, 'Right'], [1, 'Too light']].map(([v, l]) => `<button class="alt" data-a="rate" data-v="${v}">${l}</button>`).join('')}</div></div>` : ''}
-        ${more ? `<p class="soft">Catch your breath first. A minute is good.</p><button class="go" data-a="again">One more round</button>` : left > 0 ? '' : '<p class="soft">That’s a full day. The forge is hot. Come back next time.</p>'}
-        <button class="${more ? 'alt' : 'go'}" data-a="end">That’s it for today</button>
-        ${undo ? '<button class="link" data-a="undo">Undo that</button>' : ''}</div>`;
-    },
-
-    victory() {
-      const b = last.won, next = s.beat <= 2 ? G.REALMS[s.beat] : null;
-      return `<div class="work">${Art.stage({ bg: G.REALMS[Math.min(2, s.beat - 1)].bg, act: 'cheer', x: 110, heap: 4, label: 'Your character celebrates' })}<div class="fallen">${Art.portrait(b.id)}</div></div>
-        <div class="pad"><h1 tabindex="-1">${b.name} has fallen.</h1><p>${b.win}</p><p class="gains left"><b>+${loads(last.gain + last.bonus)}</b><b>+${last.power} Power</b></p>
-        ${last.made ? `<p class="twist">And you finished the ${last.made.name}: +${last.made.power} Power.</p>` : ''}
-        ${next ? `<section class="note"><h2>${next.name}</h2><p>${next.intro}</p><p class="twist">New monsters, new work, and new exercises.</p></section>` : s.beat === 3 ? '<section class="note"><h2>The Long Hunt</h2><p>The oath is kept, and the first saga is done. Word travels, though. Older, stronger things have heard your name.</p></section>' : ''}
-        <button class="go" data-a="${G.runeDue(s) ? 'runes' : 'end'}">${G.runeDue(s) ? 'Choose your rune' : 'Back to camp'}</button></div>`;
-    },
-
-    runes() {
-      const due = G.runeDue(s);
-      return `<div class="pad"><h1 tabindex="-1">Choose one rune</h1><p class="soft">It lasts for the whole saga. Pick for your real life, not your best week.</p>
-        ${(due || []).map(id => `<button class="rune" data-a="rune" data-v="${id}">${Art.item('rune', 1)}<span><b>${G.RUNES[id].name}</b>${G.RUNES[id].text}</span></button>`).join('')}</div>`;
-    },
-
-    feel: () => `<div class="pad"><h1 tabindex="-1">How did that feel?</h1><p class="soft">For the playtest. Honest is more useful than nice.</p>
-      <div class="opts">${['Fun', 'Fine', 'A chore'].map(f => `<button data-a="feel" data-v="${f}">${f}</button>`).join('')}</div>
-      <label for="quick">Anything bug you, or any ideas?</label><textarea id="quick" class="small" placeholder="Saved to your Camp log"></textarea>
-      <button class="link" data-a="feel" data-v="">Skip</button><h2>Your last 7 days</h2>${balance()}<p class="soft">Sets per movement. Your next session starts with whatever is behind.</p></div>`,
-
-    claim() {
-      const left = G.leftToday(s, today());
-      return `<div class="pad">${head('Nice. It counts.')}<p>Roughly how much did you do? About five minutes is one round.</p>
-        <div class="opts">${Array.from({ length: left }, (_, i) => `<button data-a="own" data-v="${i + 1}">${i ? i + 1 + ' rounds' : '1 round'}${i + 1 === left && left === G.CAP ? ', a full session' : ''}</button>`).join('')}</div></div>`;
-    },
-
-    saga() {
-      const made = G.owned(s), first = made.slice(0, G.GEAR.length);
-      return `<div class="pad">${head('Your saga')}<p>${G.rank(G.power(s))}, with ${G.power(s)} Power.</p>
-        <div class="stats">${Object.entries(G.ATTRS).map(([k, n]) => `<div><b>${s.pow[k]}</b><span>${n}</span></div>`).join('')}<div><b>${made.reduce((n, g) => n + g.power, 0)}</b><span>Gear</span></div></div>
-        <p class="soft">Might grows from pushing, pulling, and arms. Legs from squats, hinges, and walks. Grit from carries and core. Fame from kills and rest.</p>
-        <h2>Gear</h2><div class="grid">${G.GEAR.map((g, i) => `<div class="${i < first.length ? '' : 'dim'}">${Art.item(g.id, i < first.length ? 1 : 0)}<span>${i <= first.length ? g.name : 'Unknown'}</span></div>`).join('')}</div>
-        ${s.runes.length ? `<h2>Runes</h2>${s.runes.map(r => `<p><b>${G.RUNES[r].name}.</b> ${G.RUNES[r].text}</p>`).join('')}` : ''}
-        <h2>Monsters</h2><div class="grid">${Object.entries(G.FOES).map(([id, f]) => `<div class="${s.kills[id] ? '' : 'dim'}">${Art.portrait(id, s.kills[id] ? '' : 'shade')}<span>${s.kills[id] ? `${f.name} ×${s.kills[id]}` : 'Unknown'}</span></div>`).join('')}</div>
-        <h2>Bosses</h2><div class="grid">${G.BOSSES.map((b, i) => `<div class="${i < s.beat ? '' : 'dim'}">${Art.portrait(b.id, i < s.beat ? '' : 'shade')}<span>${i <= s.beat ? b.name : 'Unknown'}</span></div>`).join('')}</div>
-        ${s.finds ? `<h2>The story so far</h2><ol class="finds">${G.SAGA.slice(0, s.finds).map(f => `<li>${f}</li>`).join('')}</ol>` : ''}</div>`;
-    },
-
-    hall() {
-      const ids = Object.keys(G.MOVES).filter(id => G.MOVES[id].pat === tab && (id !== 'swing' || s.gear.includes('kettlebell')));
-      return `<div class="pad">${head('Exercises')}<div class="tabs" role="group" aria-label="Movement">${Object.entries(G.PATS).map(([k, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>
-        ${ids.map(id => { const x = G.move(s, id), h = s.hist[id], open = G.isOpen(s, id), off = s.ban.includes(id); return `<section class="ex${off || !open ? ' off' : ''}">${Art.demo({ id, label: x.name, kit: kitOf(x), pair: x.weight?.two })}<div><h2>${x.name}</h2><p>${x.how}</p>
-          <p class="soft">${h ? `${h.sets} ${h.sets === 1 ? 'set' : 'sets'} done${h.best ? `, heaviest ${h.best} ${h.unit}` : ''}` : open ? 'Not done yet' : 'Joins in a later realm'}</p>
-          ${open ? `<button class="link" data-a="ban" data-v="${id}">${off ? 'Bring it back' : 'Leave this one out'}</button>` : `<button class="link" data-a="${id === 'swing' ? 'swings' : 'learn'}" data-v="${id}">${id === 'swing' ? 'I know how to do these' : 'Add it now'}</button>`}</div></section>`; }).join('')}</div>`;
-    },
-
-    log() {
-      const days = [...s.log].reverse(), where = { cloud: 'Saved privately to your Claude account, so it follows you between devices.', device: 'Saved in this browser only.', none: 'This browser is blocking saves, so progress will be lost when you close the page.' }[saved];
-      return `<div class="pad">${head('Camp log')}<h2>Your last 7 days</h2>${balance()}<p class="soft">Sets per movement.</p>
-        <h2>Notes for the next version</h2><label for="notes" class="soft">Write anything here as you go. It’s included when you copy.</label><textarea id="notes" placeholder="What was fun? What dragged? What did you want to happen?"></textarea>
-        <button class="go" data-a="copy">Copy notes and history</button><div id="copied" role="status"></div>
-        <h2>Days</h2>${days.length ? `<ul class="log">${days.map(e => `<li><b>${dateOf(e.day)}</b><span>${e.loads ? (e.loads === 1 ? '1 round' : e.loads + ' rounds') : 'Visited'}</span><small>${[e.did.map(didName).join(', '), e.feel, e.rested && 'Rested', e.bored && `Bored ×${e.bored}`, e.hurt && `Hurt ×${e.hurt}`, `Opened ×${e.opens}`].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>` : '<p class="soft">Nothing yet.</p>'}
-        <p class="soft">${sandbox ? 'Sandbox save, separate from your real game.' : where}</p><div class="row"><button class="link" data-a="reset">Start over</button><claude-share></claude-share></div></div>`;
-    },
-
-    reset: () => `<div class="pad"><h1 tabindex="-1">Start over?</h1><p>This erases your saga, your gear, and your notes. It can’t be undone.</p>
-      <button class="go" data-a="log">Keep my saga</button><button class="alt" data-a="wipe">Erase everything</button></div>`,
-  };
-
-  let shown = '';
-  function render() {
-    const strip = sandbox ? '<div class="sand"><b>Sandbox</b><button data-a="nextday">Skip a day</button><button data-a="give">+4 loads</button><button data-a="strong">+20 Power</button></div>' : '';
-    Object.assign(Figure.look, { color: s.look.color, beard: s.look.beard, cloak: G.has(s, 'cloak'), helm: G.has(s, 'helm'), weapon: G.has(s, 'hammer') ? 'warhammer' : G.has(s, 'axe') ? 'axe' : 'club' });
-    app.innerHTML = strip + screens[view]();
-    const box = document.getElementById('notes');
-    if (box) box.value = s.notes;
-    Figure.mount(app);
-    if (view !== shown || view === 'play') { if (view !== shown) scrollTo(0, 0); if (shown) app.querySelector('h1')?.focus({ preventScroll: true }); }
-    shown = view; struck = false; flash = '';
-  }
-  const go = v => { view = v; note = ''; render(); };
-
-  // ---------- Timer: based on the end time, so it stays right if the phone sleeps or the page reloads ----------
-  const remain = end => Math.max(0, Math.ceil((end - Date.now()) / 1000));
-  let audio = null, wake = null;
-  function arm() {
-    try { audio ||= new (self.AudioContext || self.webkitAudioContext)(); audio.resume(); } catch { /* silent timer */ }
-    navigator.wakeLock?.request('screen').then(w => { wake = w; }, () => {});
-  }
-  function ring() {
-    navigator.vibrate?.([120, 80, 120]);
-    wake?.release().catch(() => {}); wake = null;
-    if (!audio) return;
-    for (const [f, t] of [[523, 0], [784, .18]]) {
-      const o = audio.createOscillator(), g = audio.createGain(), a = audio.currentTime + t;
-      o.frequency.value = f; g.gain.setValueAtTime(.2, a); g.gain.exponentialRampToValueAtTime(.001, a + .35);
-      o.connect(g).connect(audio.destination); o.start(a); o.stop(a + .36);
-    }
-  }
-  let rung = null;
-  setInterval(() => {
-    const end = view === 'play' ? s?.play?.end : view === 'warm' ? warmEnd : null, el = document.getElementById('count');
-    if (end == null || !el) return;
-    const r = remain(end), t = clock(r);
-    if (el.textContent !== t) el.textContent = t;
-    if (r === 0 && rung !== end) { rung = end; ring(); }
-  }, 250);
-
-  // ---------- Actions ----------
-  function begin(m, mini) {
-    G.begin(s, m, mini, today()); save();
-    const cold = !mini && m !== 'trail' && s.warmDay !== today();
-    warmEnd = null; go(cold ? 'warm' : 'play');
-  }
-  function finish() {
-    const did = G.entry(s, today()).loads > 0 || G.entry(s, today()).did.length;
-    s.play = null; undo = null;
-    if (did) { s.spin++; s.turn++; s.tw = 0; }
-    save(); go(did ? 'feel' : 'home');
-  }
-  function addNote(text) {
-    const t = text.trim();
-    if (t) s.notes = (s.notes ? s.notes + '\n' : '') + dateOf(today()) + ': ' + t.slice(0, 1000);
-  }
-
-  const act = {
-    home: () => go('home'), log: () => go('log'), setup: () => go('setup'), claim: () => go('claim'), reset: () => go('reset'), saga: () => go('saga'), hall: () => go('hall'), runes: () => go('runes'),
-    gear(v) { s.gear = s.gear.includes(v) ? s.gear.filter(g => g !== v) : [...s.gear, v]; save(); render(); },
-    size(v) { const [k, w] = v.split(':'), a = s.weights[s.unit][k], n = +w; s.weights[s.unit][k] = a.includes(n) ? a.filter(x => x !== n) : [...a, n].sort((x, y) => x - y); save(); render(); },
-    addsize(k) { const n = Math.round(document.getElementById('add-' + k).value * 10) / 10, a = s.weights[s.unit][k]; if (G.okSize(n) && !a.includes(n) && a.length < 30) { a.push(n); a.sort((x, y) => x - y); save(); render(); } },
-    unit(v) { s.unit = v; save(); render(); }, pair() { s.pair = !s.pair; save(); render(); }, swings() { s.swings = !s.swings; save(); render(); },
-    tunic(v) { s.look.color = +v; save(); render(); }, beard() { s.look.beard = !s.look.beard; save(); render(); },
-    ready() { if (!s.ready) { s.ready = true; G.entry(s, today()).opens++; } save(); go('home'); },
-    tab(v) { tab = v; render(); },
-    ban(v) { s.ban = s.ban.includes(v) ? s.ban.filter(x => x !== v) : [...s.ban, v]; save(); render(); },
-    learn(v) { s.learn.push(v); save(); render(); },
-    play: v => begin(v, false), mini: v => begin(v, true),
-    bored() { G.bored(s, today()); save(); render(); },
-    swap() {
-      G.bored(s, today());
-      const { mini, banked } = s.play, all = ['hunt', ...G.jobs(s), 'trail'].filter(m => m !== s.play.m);
-      G.begin(s, all[s.spin % all.length], mini, today()); s.play.banked = banked; save(); go('play');
-    },
-    swapmove() { s.play.sw++; s.play.end = null; save(); render(); },
-    wt(v) { G.nudge(s, cur().id, +v); save(); render(); },
-    rate(v) { G.rate(s, last.ids, +v); rated = +v > 0 ? 'Next time goes up a notch.' : +v < 0 ? 'Next time eases off a notch.' : 'Good. Keeping those.'; undo = null; save(); render(); },
-    warmgo() { arm(); warmEnd = Date.now() + 60000; render(); },
-    warmdone() { s.warmDay = today(); warmEnd = null; save(); go('play'); },
-    start() { arm(); s.play.end = Date.now() + cur().secs * 1000; save(); render(); },
-    done() {
-      const p = s.play, before = JSON.stringify(s), was = G.bossReady(s), set = G.doSet(s, today());
-      p.end = null; struck = set.hit > 0;
-      flash = set.slain ? `${set.slain.name} slain! +${set.gain} Power` : `+${set.gain} Power`;
-      if (!set.won && p.i + 1 < G.steps(p)) { p.i++; save(); go('play'); return; }
-      p.i = 0; p.banked++; p.r++;
-      const kind = p.m, got = { ids: p.did, slain: p.slain, power: p.gain, m: p.m, count: p.banked, won: set.won };
-      p.did = []; p.slain = []; p.gain = 0; undo = before; rated = '';
-      last = Object.assign(G.bank(s, today(), 1, kind) || { gain: 0, bonus: 0 }, got);
-      if (last.rested) last.power += 2;
-      last.ready = !was && G.bossReady(s);
-      if (set.won) { s.play = null; undo = null; }
-      save(); go(set.won ? 'victory' : 'reward');
-    },
-    again() { undo = null; s.play.mini = false; s.play.i = 0; save(); go('play'); },
-    ease(v) { s.easy[v] = !s.easy[v]; s.play.end = null; save(); render(); },
-    hurt() {
-      const id = cur().id, d = today();
-      if (s.skip.day !== d) s.skip = { day: d, ids: [] };
-      s.skip.ids.push(id); s.play.end = null; G.entry(s, d).hurt++; save(); go('hurt');
-    },
-    // If even the gentle swap hurt, don't offer it again.
-    gentle() { s.skip.ids.includes('march') ? finish() : go('play'); },
-    stop: finish, end: finish,
-    undo() { s = JSON.parse(undo); undo = null; if (s.play) s.play.end = null; save(); go(s.play ? 'play' : 'home'); },
-    rune(v) { if (G.runeDue(s)?.includes(v)) s.runes.push(v); save(); go('home'); note = G.RUNES[v].name + ' is yours.'; render(); },
-    feel(v) { addNote(document.getElementById('quick').value); if (v) G.entry(s, today()).feel = v; save(); go('home'); },
-    own(v) {
-      undo = JSON.stringify(s); s.play = null; rated = '';
-      const r = G.bank(s, today(), +v, 'own');
-      last = r && { ...r, power: 4 * r.gain + (r.rested ? 2 : 0) }; save(); go(last ? 'reward' : 'home');
-    },
-    wipe() { s = G.fresh(Date.now(), s.resets + 1); last = undo = null; save(); go('setup'); },
-    async copy() {
-      const made = G.owned(s).map(g => g.name), text = ['Ridge Saga playtest', `Power ${G.power(s)} (${G.rank(G.power(s))}). Bosses beaten: ${s.beat}. Gear: ${made.join(', ') || 'none'}.`,
-        `Left out: ${s.ban.map(id => G.MOVES[id].name).join(', ') || 'nothing'}. Made easier: ${Object.keys(s.easy).filter(id => s.easy[id]).map(id => G.MOVES[id].name).join(', ') || 'nothing'}.`, '', 'NOTES', s.notes || '(none)', '', 'DAYS',
-        ...s.log.map(e => `${dateOf(e.day)}: ${e.loads} rounds; ${e.did.map(didName).join(', ') || 'no session'}; felt ${e.feel || 'not said'}; rested ${e.rested ? 'yes' : 'no'}; bored ${e.bored}; hurt ${e.hurt}; opened ${e.opens}`),
-        '', 'EXERCISES', ...Object.entries(s.hist).map(([id, h]) => `${G.MOVES[id].name}: ${h.sets} sets${h.best ? `, heaviest ${h.best} ${h.unit}` : ''}`)].join('\n');
-      const out = document.getElementById('copied');
-      try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Paste it to Claude.'; }
-      catch { out.innerHTML = '<label for="all">Select and copy this:</label><textarea id="all" readonly></textarea>'; out.lastChild.value = text; out.lastChild.select(); }
-    },
-    nextday() { shift++; G.entry(s, today()).opens++; s.play = null; undo = null; save(); go('home'); },
-    give() { s.total += 4; s.play = null; undo = null; save(); go('home'); },
-    strong() { s.pow.fame += 20; s.play = null; undo = null; save(); go('home'); },
-  };
-  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a](b.dataset.v); });
-  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id?.startsWith('add-')) act.addsize(e.target.id.slice(4)); });
-  let typing = 0;
-  app.addEventListener('input', e => { if (e.target.id !== 'notes') return; s.notes = e.target.value.slice(0, 6000); writeLocal(); clearTimeout(typing); typing = setTimeout(save, 800); });
-
-  // Coming back to a page left open counts as a visit, and refreshes what "today" means.
-  let hidden = 0;
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hidden = Date.now(); return; }
-    if (!s?.ready || Date.now() - hidden < 60000) return;
-    G.entry(s, today()).opens++; save();
-    if (view === 'home') render();
-  });
-  addEventListener('hashchange', () => location.reload());
-
-  // ---------- Start ----------
-  let booted = false;
-  (async () => {
-    s = readLocal();
-    const link = connect();
-    if (!s?.ready) await Promise.race([link, new Promise(r => setTimeout(r, 10000))]); // new device: look for an existing camp first
-    s ||= G.fresh(Date.now());
-    if (s.ready) { G.entry(s, today()).opens++; save(); }
-    view = !s.ready ? 'setup' : s.play ? 'play' : 'home';
-    booted = true;
-    render();
-  })();
+// ---------- Screens ----------
+let mins = 15, bossMode = true, made = 0, last = null, cards = null, picked = -1, lookTab = 'body', moveId = 'squat';
+const S = {
+  title: () => sheet(`<h1 class="logo">Ridge Saga</h1><p>You lift. They lift. Every rep makes your Viking stronger, and you with them.</p><button class="go" data-a="make">Make your Viking</button><p class="fine">If you have an injury or a health condition, check with a professional first. Stop anything that hurts.</p>`, 'clear'),
+  make: () => sheet(`<div class="row"><h2>Make them yours</h2><button class="lite" data-a="random">Surprise me</button></div>${lookPanel()}<button class="go" data-a="next">Next</button>`, 'tall'),
+  kit: () => sheet(`<h2>What can you lift?</h2><div class="chips">${chip('kind', 'dumbbell', s.kinds.includes('dumbbell'), 'Dumbbells')}${chip('kind', 'kettlebell', s.kinds.includes('kettlebell'), 'Kettlebells')}${seg('unit', [['lb', 'lb'], ['kg', 'kg']], s.unit)}</div>
+    ${s.kinds.map(k => { const mine = s.weights[s.unit][k], all = [...new Set([...G.SIZES[s.unit][k], ...mine])].sort((a, b) => a - b); return `<h3>${k === 'dumbbell' ? 'Dumbbell' : 'Kettlebell'} sizes you own</h3><div class="chips">${all.map(w => chip('size', k + ':' + w, mine.includes(w), w)).join('')}<input id="add-${k}" type="number" inputmode="decimal" min="1" max="200" placeholder="Other" aria-label="Other ${k} size"></div>${k === 'dumbbell' ? chip('flag', 'pair', s.pair, 'I have two of each') : chip('flag', 'swings', s.swings, 'I know how to do swings')}`; }).join('')}
+    ${s.kinds.length ? '' : '<p>Nothing? No problem. You’ll get bodyweight moves, and a loaded backpack counts as a weight.</p>'}<label class="field">Your Viking’s name<input id="name" maxlength="16" autocomplete="off" placeholder="Name"></label><button class="go" data-a="kitdone">${s.made ? 'Save' : 'Begin'}</button>`, 'tall'),
+  home() {
+    const d = today(), r = G.realm(s), b = G.bossOf(s), f = G.foeAt(s), tw = G.twist(s, d), open = G.bossOpen(s), q = G.quests(s, d), left = r.kills - s.slain, pw = G.power(s), wk = G.weekDays(s, d), tired = G.full(s, d);
+    return top() + (s.owed ? '' : `<aside class="quests">${q.map(x => `<div class="${x.paid ? 'paid' : ''}"><span>${x.text}</span>${x.paid ? '<b>Done</b>' : `<b>${Math.floor(x.at)}/${x.of}</b>`}${bar(x.at / x.of)}</div>`).join('')}<div class="${wk >= s.goal ? 'paid' : ''}"><span>Active days this week</span><b>${wk}/${s.goal}</b>${bar(wk / s.goal)}</div></aside>`)
+      + sheet(`${s.owed ? '<button class="go gold" data-a="openowed">Open your chest</button>' : ''}<p class="where">${r.name}</p>
+      <h1>${open && bossMode ? b.name : f.name}</h1><p>${open && bossMode ? b.line + (s.wound ? ' Still wounded from last time.' : '') : left > 0 ? `${left} more ${left === 1 ? 'fight' : 'fights'} until <b>${b.name}</b>` + (pw < b.need ? `, and ${b.need - pw} more Power` : '') : pw < b.need ? `<b>${b.name}</b> needs ${b.need} Power. You have ${pw}.` : 'The path to the boss is open.'}</p>
+      ${tired ? '<p class="twist"><b>You’re done for today.</b> Muscles grow while you rest. Extra sets now give very little, so dress up, spend your coins, and come back tomorrow.</p>' : `<p class="twist"><b>${tw.name}.</b> ${tw.text}</p>`}
+      ${seg('mins', [[5, '5 min'], [15, '15 min'], [25, '25 min']], mins)}<button class="go" data-a="fight">${open && bossMode ? 'Face the boss' : 'Fight'}</button>
+      <div class="trio"><button data-a="go" data-v="walk">${s.walk ? 'Back to walk' : 'Go for a walk'}</button><button data-a="shuffle">Shuffle</button>${open ? `<button data-a="bossmode">${bossMode ? 'Not yet' : 'Face boss'}</button>` : '<button data-a="go" data-v="logged">I already trained</button>'}</div>`, 'home') + nav();
+  },
+  logged: () => sheet(`<div class="row"><h2>It still counts</h2><button class="lite" data-a="go" data-v="home">Close</button></div><p>Did something away from the game? Roughly how long?</p><div class="chips">${[10, 20, 30, 45].map(m => chip('did', 'lift:' + m, 0, `Lifted ${m} min`)).join('')}</div><div class="chips">${[10, 20, 30, 45].map(m => chip('did', 'walk:' + m, 0, `Walked ${m} min`)).join('')}</div>`),
+  hero() {
+    const p = G.points(s); return top() + sheet(`${seg('tab', [['body', 'Body'], ['gear', 'Gear'], ['look', 'Look'], ['skills', 'Skills' + (p > 0 ? ` (${p})` : '')]], tab || 'body')}<div class="scroll">${({ gear: gearPanel, look: lookPanel, skills: skillPanel }[tab] || bodyPanel)()}</div>`, 'half') + nav();
+  },
+  market() {
+    const stock = G.shop(s, today()); return top() + sheet(`${seg('tab', [['shop', 'Trader'], ['camp', 'Your camp']], tab || 'shop')}<div class="scroll">${tab === 'camp' ? Object.entries(G.CAMP).map(([k, [n, cost]]) => { const at = s.camp[k], c = cost[at]; return `<div class="item"><span><b>${n}</b><small>${at ? `Level ${at}` : 'Not improved yet'}</small></span>${c ? `<button class="buy" data-a="camp" data-v="${k}" ${s.coins < c ? 'disabled' : ''}>${icon.coin}${c}</button>` : '<em>Finished</em>'}</div>`; }).join('')
+      : `<p>New stock every day. You earn coins by moving, never by paying.</p>` + stock.map(({ id, cost }) => { const it = G.ITEMS[id], own = s.items.includes(id); return `<div class="item r${it.r}"><span><b>${it.name}</b><small>${G.RARITY[it.r][0]} ${G.SLOTS[it.slot].toLowerCase()}</small></span><button class="lite" data-a="try" data-v="${id}">Try on</button>${own ? '<em>Owned</em>' : `<button class="buy" data-a="buy" data-v="${id}" ${s.coins < cost ? 'disabled' : ''}>${icon.coin}${cost}</button>`}</div>`; }).join('')}</div>`, 'half') + nav();
+  },
+  saga() {
+    const days = s.days.slice(-28), d = today(), wk = G.weekSets(s, d), mx = Math.max(6, ...Object.values(wk)); return top() + sheet(`${seg('tab', [['path', 'The path'], ['log', 'Training log'], ['notes', 'My notes']], tab || 'path')}<div class="scroll">${tab === 'log' ? `<h3>Sets in the last 7 days</h3>${Object.entries(PATS).map(([k, n]) => `<div class="stat"><span>${n}</span>${bar(wk[k] / mx)}<b>${wk[k]}</b></div>`).join('')}<p>Your next workout starts with whatever is furthest behind.</p><h3>Last 4 weeks</h3><div class="cal">${Array.from({ length: 28 }, (_, i) => { const e = days.find(x => x.d === d - 27 + i), n = e ? Object.values(e.sets).reduce((a, b) => a + b, 0) + e.walk / 5 : 0; return `<i style="--n:${Math.min(1, n / 12)}" class="${i === 27 ? 'now' : ''}"></i>`; }).join('')}</div>`
+      : tab === 'notes' ? `<p>What was fun? What dragged? These go with your copied history.</p><textarea id="notes" aria-label="My notes"></textarea><button class="go" data-a="copy">Copy notes and history</button><div id="copied"></div>`
+      : G.REALMS.map((r, i) => `<div class="realm ${i < s.realm ? 'won' : i > s.realm ? 'far' : 'here'}"><h3>${i > s.realm ? '???' : r.name}</h3><p>${i > s.realm ? 'Past the edge of your map.' : r.line}</p><small>${i < s.realm ? `${G.FOE[r.boss][0]} has fallen` : i > s.realm ? `Opens after ${G.FOE[G.REALMS[i - 1].boss][0]}` : `${Math.min(s.slain, r.kills)} of ${r.kills} fights won. ${G.FOE[r.boss][0]} needs ${r.need} Power.`}</small></div>`).join('') + (s.realm >= 4 ? `<div class="realm here"><h3>${G.realm(s).name}</h3><p>They came back stronger. So did you.</p><small>${G.bossOf(s).name} needs ${G.bossOf(s).need} Power.</small></div>` : '')}</div>`, 'half') + nav();
+  },
+  more: () => sheet(`<div class="row"><h2>Settings</h2><button class="lite" data-a="go" data-v="home">Close</button></div><div class="scroll"><div class="chips">${[['sound', 'Sound'], ['music', 'War drums'], ['voice', 'Voice'], ['buzz', 'Vibration']].map(([k, n]) => chip('set', k, s.set[k], n)).join('')}</div>
+    <h3>Rep speed</h3>${seg('pace', [[.8, 'Slower'], [1, 'Normal'], [1.2, 'Faster']], s.set.pace)}<h3>Rest between sets</h3>${seg('restt', [[20, '20 s'], [35, '35 s'], [50, '50 s'], [75, '75 s']], s.set.rest)}<h3>Active days I’m aiming for each week</h3>${seg('goal', [[2, '2'], [3, '3'], [4, '4'], [5, '5']], s.goal)}
+    <h3>Body</h3>${chip('growt', '', s.grow, 'Show my muscles growing')}<div class="list"><button data-a="go" data-v="kit">My weights and name</button><button data-a="go" data-v="moves">Exercises</button><button data-a="backup">Copy a backup of my saga</button><button data-a="go" data-v="restore">Restore a backup</button><button data-a="go" data-v="wipe">Start over</button></div><p class="fine">${saveOk ? 'Your progress is saved on this device only. Copy a backup now and then.' : 'This browser is blocking saves. Progress will be lost when you close it.'}</p><div id="copied"></div></div>`, 'tall'),
+  moves() { const m = MOVES[moveId], l = G.load(s, moveId), h = s.hist[moveId]; return sheet(`<div class="row"><h2>${m.name}</h2><button class="lite" data-a="go" data-v="more">Close</button></div><p>${m.cue}</p><div class="chips">${chip('ban', moveId, s.ban.includes(moveId), 'Leave it out')}${chip('easy', moveId, s.easy[moveId], 'Easier version')}</div><p class="fine">Easier: ${m.easy}${h ? ` You’ve done ${h.sets} ${h.sets === 1 ? 'set' : 'sets'}${h.best ? `, heaviest ${h.best} ${h.unit}` : ''}.` : ''}</p><div class="scroll">${Object.entries(PATS).map(([p, n]) => `<h3>${n}</h3><div class="chips">${Object.keys(MOVES).filter(k => MOVES[k].pat === p).map(k => chip('demo', k, k === moveId, MOVES[k].name)).join('')}</div>`).join('')}</div>`, 'half'); },
+  restore: () => sheet(`<h2>Restore a backup</h2><p>Paste your backup here. It replaces the saga on this device.</p><textarea id="paste" aria-label="Backup"></textarea><button class="go" data-a="restore">Restore</button><button class="lite" data-a="go" data-v="more">Cancel</button>`),
+  wipe: () => sheet(`<h2>Start over?</h2><p>This erases your Viking, gear and notes on this device. It can’t be undone.</p><button class="go" data-a="go" data-v="home">Keep my saga</button><button class="lite" data-a="wipe">Erase everything</button>`),
+  walk() {
+    if (!s.walk) return sheet(`<div class="row"><h2>Go for a walk</h2><button class="lite" data-a="go" data-v="home">Close</button></div><p>Any pace, any place. Your Viking walks too, and finds things along the way. Lock your phone if you like. The time still counts.</p>${seg('wgoal', [[10, '10 min'], [20, '20 min'], [30, '30 min'], [45, '45 min']], wgoal)}<button class="go" data-a="walkgo">Start walking</button><p class="fine">Walk 15 minutes or more to earn a chest.</p>`);
+    const m = Math.min(90, (now() - s.walk.from) / 6e4), n = Math.floor(m / G.walkEvery(s)), i0 = Math.floor(s.walk.from / 6e4); return `<div class="count"><b id="wt">${Math.floor(m)}<small>min</small></b><p id="wd">${s.walk.dist > 20 ? (s.unit === 'lb' ? (s.walk.dist / 1609).toFixed(2) + ' mi' : (s.walk.dist / 1000).toFixed(2) + ' km') : 'Out on the path'}</p></div>` + sheet(`${bar(m / s.walk.goal)}<div class="finds">${n ? Array.from({ length: Math.min(3, n) }, (_, k) => `<p>${G.LORE[(i0 + n - 1 - k) % G.LORE.length]}</p>`).join('') : `<p>Something to find every ${G.walkEvery(s)} minutes.</p>`}</div><button class="go" data-a="walkend">${m >= s.walk.goal ? 'Head home' : 'Finish walk'}</button><div class="trio">${geo == null ? '<button data-a="geo">Track distance</button>' : '<button data-a="geo">Stop tracking</button>'}</div>`);
+  },
+  result() {
+    const r = last; return sheet(`<p class="where">${r.walk ? 'Walk complete' : r.boss ? 'Boss defeated' : r.sets ? 'Workout complete' : 'Logged'}</p><h1>${r.boss ? r.boss.name : r.head}</h1>${r.boss ? `<p>${r.boss.win}</p>` : ''}
+      <div class="stats">${r.rows.map(([g, a, b]) => { const A = G.muscle(a), B = G.muscle(b), up = B.l > A.l; return `<div class="stat ${up ? 'up' : ''}"><span>${G.STATS[g]}</span><i class="bar"><b class="grow" style="--a:${up ? 0 : A.f * 100}%;--b:${B.f * 100}%"></b></i><b>${up ? `Lv ${B.l}` : `+${Math.round((b - a) / A.of * 100)}%`}</b></div>`; }).join('')}</div>
+      <p class="loot"><b>+${Math.round(r.xp)} XP</b>${r.coins ? `<b>+${r.coins} coins</b>` : ''}${r.level ? `<b class="hot">Level ${r.level}</b>` : ''}${r.paid?.length ? `<b>${r.paid.length} ${r.paid.length === 1 ? 'quest' : 'quests'} done</b>` : ''}</p>
+      <div class="feel"><span>How was that?</span>${['Fun', 'Fine', 'A chore'].map(f => chip('feel', f, r.feel === f, f)).join('')}</div>${s.owed ? '<button class="go gold" data-a="openowed">Open your chest</button>' : '<button class="go" data-a="go" data-v="home">Back to camp</button>'}`);
+  },
+  chest: () => `<div class="cards"><h1>${picked < 0 ? 'Keep one' : cards[picked].item ? G.ITEMS[cards[picked].item].name : `${cards[picked].coins} coins`}</h1><div class="deal">${cards.map((c, i) => { const it = c.item && G.ITEMS[c.item], r = it ? it.r : 0; return `<button class="card r${r} ${picked === i ? 'won' : picked >= 0 ? 'gone' : ''}" data-a="card" data-v="${i}" style="--i:${i}" ${picked >= 0 ? 'disabled' : ''}><span>${it ? G.SLOTS[it.slot] : 'Coins'}</span><b>${it ? it.name : c.coins}</b><small>${it ? G.RARITY[r][0] : 'Spend at the market'}</small></button>`; }).join('')}</div></div>${picked >= 0 ? sheet(`${cards[picked].item ? '<button class="go" data-a="equipnow">Wear it</button>' : ''}<button class="${cards[picked].item ? 'lite' : 'go'}" data-a="go" data-v="home">Back to camp</button>`, 'clear') : ''}`,
+  train() { return trainUI(); },
+};
+const bodyPanel = () => `<div class="stats">${Object.entries(G.STATS).map(([k, n]) => { const m = G.muscle(s.mus[k]), rest = G.rested(s, k, now()); return `<div class="stat"><span>${n}</span>${bar(m.f)}<b>Lv ${m.l}</b>${rest ? '<em>Rested: bonus XP</em>' : ''}</div>`; }).join('')}</div><p class="fine">Every rep fills these, and your Viking’s body follows. Nothing ever drops while you’re away.</p>`;
+function gearPanel() {
+  return Object.entries(G.SLOTS).map(([slot, n]) => { const mine = s.items.filter(i => G.ITEMS[i].slot === slot).sort((a, b) => G.ITEMS[b].r - G.ITEMS[a].r); return `<h3>${n}</h3><div class="chips">${mine.map(i => `<button class="chip r${G.ITEMS[i].r}" data-a="wear" data-v="${i}" aria-pressed="${s.worn[slot] === i}">${G.ITEMS[i].name}</button>`).join('') || '<small>Nothing yet. Chests and the trader have some.</small>'}</div>${G.DYEABLE[slot] && s.worn[slot] && !G.ITEMS[s.worn[slot]].w[G.DYEABLE[slot]] ? swatch('dye' + slot, DYES, s.dye[slot], n + ' colour') : ''}`; }).join('');
 }
+function lookPanel() {
+  const L = s.look, pick = (k, n) => `<h3>${n}</h3><div class="chips">${LOOKS[k].map((t, i) => chip('look', k + ':' + i, L[k] === i, t)).join('')}</div>`;
+  return `${seg('lookTab', [['body', 'Body'], ['hair', 'Hair'], ['face', 'Face']], lookTab)}<div class="scroll">${lookTab === 'hair' ? pick('hair', 'Hair') + pick('beard', 'Beard') + '<h3>Colour</h3>' + swatch('hairColor', HAIRS, L.hairColor, 'Hair colour') : lookTab === 'face' ? pick('face', 'Face') + pick('paint', 'War paint') + '<h3>Paint colour</h3>' + swatch('paintC', DYES, L.paintC, 'Paint') : `<h3>Build</h3>${seg('frame', [[0, 'Broad'], [1, 'Curvy']], s.frame)}<h3>Skin</h3>${swatch('skin', SKINS, L.skin, 'Skin')}`}</div>`;
+}
+const skillPanel = () => { const p = G.points(s), l = G.level(s); return `<p>${p > 0 ? `You have ${p} ${p === 1 ? 'point' : 'points'} to spend.` : 'You get a point every time you level up.'}</p>${['Might', 'Grit', 'Fortune'].map(b => `<h3>${b}</h3>${Object.entries(G.PERKS).filter(([, x]) => x[0] === b).map(([k, x]) => { const own = G.perk(s, k), can = p > 0 && l >= x[3]; return `<button class="perk ${own ? 'own' : ''}" data-a="perk" data-v="${k}" ${own || !can ? 'disabled' : ''}><b>${x[1]}</b><span>${x[2]}</span><small>${own ? 'Learned' : l < x[3] ? `Level ${x[3]}` : can ? 'Learn' : 'No points'}</small></button>`; }).join('')}`).join('')}`; };
+
+function render(keep) { const sc = keep ? $('.scroll')?.scrollTop : 0; ui.innerHTML = (S[view] || S.home)() + (sandbox && view === 'home' ? '<div class="dev"><button data-a="dev" data-v="day">Skip day</button><button data-a="dev" data-v="xp">+XP</button><button data-a="dev" data-v="fast">Speed</button></div>' : ''); if (sc && $('.scroll')) $('.scroll').scrollTop = sc; const n = $('#notes'); if (n) n.value = s.notes; const nm = $('#name'); if (nm) nm.value = s.name; }
+function frameView() {   // where the camera looks on each screen
+  const lo = { shift: .15, dist: 5.6, y: .95, az: .28, el: .06 }; world.goalShift = 0; const go = (o, sh) => { world.shot(o); world.goalShift = sh; };
+  if (view === 'title') go({ az: .35, dist: 6.4, y: 1.15, el: .04 }, .12); else if (view === 'make' || (view === 'hero' && tab === 'look')) go(lookTab === 'body' ? { az: .3, dist: 5.6, y: .95 } : { az: .3, dist: 2.1, y: 1.58, el: .03 }, .24); else if (['hero', 'market'].includes(view)) go(view === 'market' && tab === 'camp' ? { az: .1, dist: 9.5, y: 1.4, el: .16 } : { az: .3, dist: 6, y: 1.02 }, .22);
+  else if (view === 'home') go({ az: .28, dist: 7, y: 1.05, x: .5, z: -.1, el: .07 }, .2); else if (view === 'kit' || view === 'more') go(lo, .3); else if (view === 'moves') { const m = MOVES[moveId]; go(m.floor ? { az: 1.15, dist: 6, y: .4, el: .2 } : { az: .75, dist: 5.6, y: 1 }, .25); } else if (view === 'result') go({ az: .22, dist: 4.6, y: 1.12, el: .02 }, .24); else if (view === 'chest') go({ az: .2, dist: 6.4, y: 1, el: .05 }, .23); else if (view === 'walk') go({ dist: 5.6, y: 1.05, el: .14 }, .16); else go(lo, .16);
+}
+function show(v, t = '') {
+  const was = view; view = v; tab = t; spin = 0; if (v !== 'train') { T = null; hush(); }
+  if (['train', 'walk', 'result', 'chest'].includes(was) && !['train', 'walk', 'result', 'chest'].includes(v)) goHome(); if (was === 'moves' && v !== 'moves') goHome();
+  if (v === 'moves') demo(); if (v === 'walk') startWalk(); if (v === 'home') { G.quests(s, today()); bossMode = true; } render(); frameView();
+}
+
+// ---------- The live workout ----------
+const say2 = t => say(t), gname = g => G.GROUPS[g] || 'Stamina';
+function begin(min) {
+  wake(); lock(); const d = today(), boss = G.bossOpen(s) && bossMode, p = G.plan(s, min, d); if (!p.sets.length) { toast('Every exercise is left out right now. Bring some back in Settings.'); return; }
+  if (!s.days.some(e => G.active(e))) { p.sets = ['airsquat', G.allowed(s, 'pushup', d) ? 'pushup' : p.sets[0], 'deadbug', 'airsquat'].filter(id => G.allowed(s, id, d)); if (!p.sets.length) return; }
+  const e = boss ? G.bossOf(s) : G.foeAt(s); T = { p, i: 0, phase: 'warm', t: 0, end: p.warm, boss, foe: e, hp: e.hp - (boss ? s.wound : 0), before: { ...s.mus }, xp0: s.xp, l0: G.level(s), coins0: s.coins, pats: [], sets: 0, twist: G.twist(s, d), min, combo: 0, perfect: 0, slain: [], ups: [], paused: false, from: now() };
+  world.setPlace(G.realm(s).place); summon(e.id); foe.group.position.set(boss ? 1.4 : 1.25, 0, boss ? -5.4 : -3.6); foe.group.rotation.y = -.25; hero.setWeapon(null); view = 'train'; stage(); world.goalShift = .06; world.shot({ az: .5, dist: 6.6, y: 1.05, x: -.3 }); say2(`${e.name}. Warm up first.`); sfx.roar(); foePlay(ACT.roar, 1.8); render();
+}
+const cur = () => T.p.sets[T.i], reps = id => G.target(s, id) * (MOVES[id].side ? 2 : 1);
+function stage() {   // hero in the middle, holding the right thing
+  hero.setProps([]); world.stump.visible = false; moveTo(hero.group, 0, 0, 0); if (T.phase === 'warm') return;
+  const id = cur(), m = MOVES[id], l = G.load(s, id), side = T.side; if (m.stump) { world.stump.visible = true; world.stump.position.set(side ? -.14 : .14, .25, .44); }
+  if (l.kind) { const mk = at => ({ at, obj: weight(l.kind, l.w ? Math.min(1, l.w / (s.unit === 'kg' ? 22 : 50)) : 1) }); hero.setProps(l.kind === 'bag' || m.hold === 'both' ? [mk('both')] : m.hold === 'pair' && l.two ? [mk('L'), mk('R')] : [mk(side ? 'L' : 'R')]); }
+  const over = ['ohp', 'press', 'pushpress', 'triceps', 'waiter', 'halo'].includes(id); world.goalShift = T.phase === 'rest' ? .2 : .15; T.dist = m.floor ? 6.6 : over ? 7.2 : 6.7; world.shot(m.floor ? { az: 1.1, dist: T.dist, y: .5, el: .2 } : { az: m.hold === 'one' ? (side ? .7 : -.7) : .62, dist: T.dist, y: over ? 1.15 : 1, el: .08, x: -.32 });
+}
+function phase(p) {
+  T.phase = p; T.t = 0; const id = cur(), m = MOVES[id];
+  if (p === 'lift') { T.n = 0; T.side = 0; T.of = reps(id); T.u = 0; T.beatAt = 0; T.held = 0; hero.setWeapon(null); stage(); sfx.go(); buzz(60); hero.glow.value.fill(0); }
+  if (p === 'strike') { hero.setProps([]); world.stump.visible = false; hero.setWeapon(wearNow().weapon || 'club', wearNow().weaponC); const big = foe.scale > 1.4; moveTo(hero.group, big ? -1.15 : -1, 0, Math.PI / 2, .4); moveTo(foe.group, big ? 1.25 : 1, 0, -Math.PI / 2, .4); world.goalShift = .02; world.shot({ az: .3, dist: big ? 12.5 : 8.8, y: big ? 1.5 : 1.1, x: big ? .35 : .05, el: .06 }); play(ACT.guard, 2); T.hit = 0; T.ring = -.55; T.done = false; T.tapped = null; T.power = Math.min(1, T.n / Math.max(1, T.of)); T.perf3 = 0; }
+  if (p === 'rest') { T.end = Math.max(8, s.set.rest - 6); T.side = 0; moveTo(foe.group, foe.scale > 1.4 ? 1.4 : 1.25, foe.scale > 1.4 ? -5.4 : -3.6, -.25, .8); hero.setWeapon(null); if (T.dirty) { T.dirty = false; dress(G.sizes(s), false); } stage(); const l = G.load(s, id); setTimeout(() => T && T.phase === 'rest' && say2(`Next: ${l.name}. ${m.s ? `${G.target(s, id)} seconds` : `${G.target(s, id)}${m.side ? ' each side' : ''}`}.`), 500); }
+  render();
+}
+function countRep() {
+  const id = cur(), m = MOVES[id], o = G.repGain(s, id, T.n, T.of, { now: now(), twist: T.twist, min: T.min, done: T.sets, tired: G.setsToday(s, today()) >= 26 }), r = G.gain(s, o); T.n++; const left = T.of - T.n, main = Object.keys(m.gain)[0];
+  for (const g of Object.keys(m.gain)) hero.glow.value[Object.keys(G.GROUPS).indexOf(g)] = .42;
+  const tick = !m.s || T.n % 5 === 0; if (tick) { pop([.1 + Math.random() * .3, (m.floor ? .8 : 1.55), .1], `+${Math.max(1, Math.round(r.sum * (m.s ? 5 : 1)))}<small>${gname(main)}</small>`, left < 3 && !m.s ? 'hot' : ''); left === 0 ? sfx.last() : sfx.rep(m.s ? T.n / 5 : T.n); buzz(left < 3 ? 40 : 18); }
+  if (!m.s) say(left === 0 ? `${T.n}!` : left === 1 && T.of > 4 ? 'Last one' : m.side && T.n > T.of / 2 ? T.n - T.of / 2 : T.n); else if (left === 10 && T.of >= 20) say('Ten more'); else if (T.n === Math.floor(T.of / 2) && (m.side || m.go)) say(m.side ? '' : 'Halfway');
+  for (const [g, l] of r.ups) { T.dirty = true; T.ups.push(g); sfx.level(); toast(`<b>${gname(g)} level ${l}</b>`); world.burst(0, m.floor ? .4 : 1.2, .2, '#ffb52e', 40, 2.6); } if (r.hero) { const L = r.hero; setTimeout(() => { sfx.level(); toast(`<b>You reached level ${L}</b>${G.title(L)}. New skill point.`, 3400); }, r.ups.length ? 1400 : 200); }
+  const el = $('#num'); if (el) { el.textContent = m.s ? left : T.n; el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); } paintBars(); $('#prog')?.style.setProperty('width', T.n / T.of * 100 + '%');
+  if (m.side && T.n === Math.floor(T.of / 2) && left) { T.side = 1; T.u = 0; T.held = 2.4; stage(); say('Switch sides'); toast('<b>Switch sides</b>', 1800); }
+  if (left <= 0) endSet();
+}
+function endSet() { if (!T.n) { skipSet(); return; } const id = cur(), d = today(), full = T.n / T.of; if (full >= .4) { T.pats.push(G.logSet(s, id, d, now())); T.sets++; if (T.sets >= 2) s.owed = Math.max(s.owed, 1); } T.lastId = id; T.rated = ''; save(); setTimeout(() => T && T.phase === 'lift' && phase('strike'), 350); T.phaseLock = true; }
+function skipSet() { T.lastId = null; if (T.i + 1 >= T.p.sets.length) return finish(); T.i++; phase('rest'); }
+const paintBars = () => { for (const el of document.querySelectorAll('[data-g]')) { const m = G.muscle(s.mus[el.dataset.g]); el.querySelector('.bar b').style.width = m.f * 100 + '%'; el.querySelector('em').textContent = 'Lv ' + m.l; } };
+function strike(kind) {   // kind: 0 on its own, 1 good, 2 perfect
+  if (!foe || T.hit > 2) return; const heavy = (G.perk(s, 'heavy') ? 1.25 : 1) * (T.twist.dmg || 1), f = [ACT.chop, ACT.slash, ACT.leap][T.hit], len = T.hit === 2 ? 1.05 : .8, imp = T.hit === 2 ? .55 : .5; let dmg = [1, 1.15, 1.5][kind] * heavy * (.4 + .6 * T.power) * (T.hit === 2 ? 1.25 : 1); const third = T.hit === 2;
+  if (kind === 2) { T.perfect++; T.perf3++; T.combo++; G.quest(s, 'perfect', 1, today()); if (T.twist.perfect && T.perfect === T.twist.perfect) { s.coins += 40; toast('<b>War Drums</b>+40 coins'); sfx.coin(); } if (third && T.perf3 === 3 && G.perk(s, 'chain')) dmg *= 1.6; } else T.combo = 0;
+  play(f, len, () => play(ACT.guard, 2)); setTimeout(() => sfx.swing(), len * 300);
+  const lastSet = T.i + 1 >= T.p.sets.length; setTimeout(() => {
+    if (!T || !foe) return; T.hp -= dmg; if (T.boss) s.wound += dmg; if (!T.boss && lastSet && third && T.sets) T.hp = Math.min(T.hp, 0); const x = foe.group.position.x - .3, y = foe.scale * 1.15; kind === 2 ? sfx.crit() : sfx.hit(); buzz(kind === 2 ? [30, 30, 60] : 30); world.shake = kind === 2 ? 1 : .5; world.burst(x, y, .2, kind === 2 ? '#ffb52e' : '#ffe9c4', kind === 2 ? 60 : 28, kind === 2 ? 4.2 : 3); hitStop = kind === 2 ? .11 : .05;
+    pop([x, y + .5, 0], `${Math.round(dmg * (16 + G.power(s)))}${kind === 2 ? '<small>Perfect</small>' : ''}`, kind === 2 ? 'crit' : 'dmg'); const hb = $('#hp'); if (hb) hb.style.width = Math.max(0, T.hp / T.foe.hp * 100) + '%';
+    if (T.hp <= 0) { foePlay(ACT.die, 1.5); sfx.kill(); } else foePlay(ACT.hit, .5, () => foePlay(ACT.guard, 2.4));
+  }, len * imp * 1000 / speed); T.hit++; T.ring = -.32; T.tapped = null;
+}
+let hitStop = 0;
+function afterStrikes() {
+  const dead = T.hp <= 0; if (dead) { G.slay(s, T.foe, T.boss); T.slain.push(T.foe.name); if (T.boss) { T.won = T.foe; save(); return finish(); } sfx.coin(); toast(`<b>${T.foe.name} defeated</b>+25 coins`); }
+  save(); if (T.i + 1 >= T.p.sets.length) return finish(); T.i++;
+  if (dead) { T.foe = G.foeAt(s); T.hp = T.foe.hp; summon(T.foe.id); foe.group.position.set(3, 0, -7); foe.group.rotation.y = -.25; sfx.roar(); } phase('rest');
+}
+function finish() {
+  const d = today(), r = T; hush(); unlock(); if (!r.sets) { s.owed = Math.min(s.owed, 0); save(); show('home'); toast('Starting is the hard part. Try the 5-minute one next time.'); return; }
+  G.markTrained(s, r.pats, now()); const e = G.today(s, d); e.min += Math.min(60, (now() - r.from) / 6e4); e.xp += s.xp - r.xp0; G.quest(s, 'any', 1, d); const paid = G.claim(s, d); weekly(d); s.owed = r.won ? 3 : r.sets >= 2 ? Math.max(1, s.owed) : s.owed;
+  last = { head: r.slain.length ? r.slain.at(-1) + ' defeated' : r.boss ? 'It is wounded' : 'Well fought', sets: r.sets, boss: r.won, rows: Object.keys(s.mus).filter(g => s.mus[g] > r.before[g]).sort((a, b) => s.mus[b] - r.before[b] - s.mus[a] + r.before[a]).slice(0, 6).map(g => [g, r.before[g], s.mus[g]]), xp: s.xp - r.xp0, coins: s.coins - r.coins0, level: G.level(s) > r.l0 ? G.level(s) : 0, paid }; save(); reveal(r.before);
+}
+function reveal(before) {   // see the old body, then the new one
+  const old = s.grow ? Object.fromEntries(Object.keys(G.GROUPS).map(k => [k, G.size(before[k])])) : G.sizes(s); dropFoe(); world.stump.visible = false; hero.setProps([]); hero.group.position.set(0, 0, 0); hero.group.rotation.y = 0; slide = []; T = null; world.setPlace(homePlace(), s.camp); dress(old, false); view = 'result'; hero.glow.value.fill(0); play(ACT.idle, 1); render(); frameView();
+  setTimeout(() => { if (view !== 'result') return; dress(G.sizes(s), false); hero.glow.value.fill(.9, 0, 7); sfx.level(); world.burst(0, 1.2, .3, '#ffb52e', 90, 3.4); world.shake = .5; buzz([40, 40, 90]); play(ACT.flex, 2.4, () => play(ACT.flex2, 2.4, () => play(ACT.cheer, 1.2))); }, 900);
+}
+function weekly(d) { const w = G.weekOf(d); if (s.week.id !== w) s.week = { id: w, paid: false }; if (!s.week.paid && G.weekDays(s, d) >= s.goal) { s.week.paid = true; s.coins += 150; s.owed = Math.max(s.owed, 2); setTimeout(() => toast(`<b>${s.goal} active days this week</b>+150 coins and a better chest`, 3600), 2500); } }
+
+function trainUI() {
+  const id = cur(), m = MOVES[id], l = G.load(s, id), n = G.target(s, id), hpBar = `<div class="foe"><span>${T.foe.name}</span><small>${T.i + 1} of ${T.p.sets.length} sets</small><i class="bar blood"><b id="hp" style="width:${Math.max(0, T.hp / T.foe.hp * 100)}%"></b></i></div>`, bars = `<div class="gains">${Object.keys(m.gain).slice(0, 3).map(g => { const x = G.muscle(s.mus[g]); return `<div data-g="${g}"><span>${gname(g)}</span>${bar(x.f)}<em>Lv ${x.l}</em></div>`; }).join('')}</div>`;
+  const foot = `<div class="foot"><button data-a="hurt">That hurt</button><button data-a="pause">${T.paused ? 'Resume' : 'Pause'}</button><button data-a="quit">Finish here</button></div>`;
+  if (T.paused === 'hurt') return hpBar + sheet(`<h2>Good call stopping.</h2><p>You won’t see that kind of move again today, and everything you earned is safe. If the pain is sharp or it stays, end here and get it checked.</p><button class="go" data-a="swap">Give me something else</button><button class="lite" data-a="quit">Finish here</button>`);
+  if (T.paused) return hpBar + sheet(`<h2>Paused</h2><p>Take your time. Nothing runs out.</p><button class="go" data-a="pause">Resume</button><button class="lite" data-a="quit">Finish here</button>`);
+  if (T.phase === 'warm') return hpBar + `<div class="count"><b id="num">${Math.ceil(T.end - T.t)}</b><p id="wm">Warm up: march in place</p></div>` + sheet(`<p>Copy your Viking. Easy pace.</p><button class="lite" data-a="skipwarm">I’m already warm</button>`, 'clear');
+  if (T.phase === 'lift') return hpBar + `<div class="count"><b id="num">${m.s ? T.of - T.n : T.n}</b><p>${m.s ? 'seconds left' : `of ${T.of}`}</p></div>` + `<section class="dock"><h2>${l.name}<small>${G.weightText(s, l)}</small></h2><p class="cue">${s.easy[id] ? m.easy : m.cue}</p>${bars}<i class="bar thin"><b id="prog" style="width:${T.n / T.of * 100}%"></b></i><button class="lite" data-a="stopset">Done early</button>${foot}</section>`;
+  if (T.phase === 'strike') return hpBar + `<div id="ring"><i></i><b></b></div><p class="tapme">Tap when the rings meet</p>`;
+  const prev = T.lastId; return hpBar + `<div class="count rest"><b id="num">${Math.ceil(T.end - T.t)}</b><p>Rest</p></div>` + `<section class="dock"><p class="where">Next up</p><h2>${l.name}<small>${m.s ? n + ' seconds' : n + ' reps'}${m.side ? ' each side' : ''}</small></h2>${l.w ? `<div class="wt"><button data-a="wt" data-v="-1" ${l.i ? '' : 'disabled'} aria-label="Lighter">−</button><b>${G.weightText(s, l)}</b><button data-a="wt" data-v="1" ${l.i < l.last ? '' : 'disabled'} aria-label="Heavier">+</button></div>` : l.kind ? `<p class="cue">Use a loaded backpack.</p>` : ''}<p class="cue">${s.easy[id] ? m.easy : m.cue}</p>
+    ${prev ? `<div class="feel"><span>${MOVES[prev].name} was</span>${T.rated ? `<b>${T.rated}</b>` : [[-1, 'Too hard'], [0, 'Right'], [1, 'Too easy']].map(([v, t]) => chip('rate', v, 0, t)).join('')}</div>` : ''}<div class="two"><button class="go" data-a="skiprest">Go now</button><button class="lite" data-a="other">Swap this</button><button class="lite" data-a="more15">+15 s</button></div>${foot}</section>`;
+}
+function tickTrain(dt) {
+  if (T.paused) return; T.t += dt; const num = $('#num'), id = cur(), m = MOVES[id];
+  if (T.phase === 'warm') { const left = T.end - T.t, keys = Object.keys(WARM), k = keys[Math.min(3, Math.floor(T.t / T.end * 4))]; if (T.w !== k) { T.w = k; if (T.t > 1) say(WARM[k][0]); if ($('#wm')) $('#wm').textContent = 'Warm up: ' + WARM[k][0].toLowerCase(); } act = { f: ANIM[k], t: T.t / WARM[k][1], raw: 1 }; if (num) num.textContent = Math.max(0, Math.ceil(left)); if (left <= 0) phase('rest'), T.end = 9, T.lastId = null; return; }
+  if (T.phase === 'rest') { const left = Math.ceil(T.end - T.t); if (T.shown !== left) { T.shown = left; if (num) num.textContent = Math.max(0, left); if (left <= 3 && left > 0) { sfx.ready(); buzz(20); } } const u = m.anim((T.t / (m.dur * 1.15)) % 1); act = { f: () => u, t: 0, raw: 1 }; if (T.t >= T.end) phase('lift'), T.phaseLock = false; return; }
+  if (T.phase === 'lift') {
+    if (T.held > 0) { T.held -= dt; const p = m.anim(0); act = { f: () => T.side ? flip(p) : p, t: 0, raw: 1 }; return; } if (T.phaseLock) { act = { f: () => T.side ? flip(m.anim(0)) : m.anim(0), t: 0, raw: 1 }; return; }
+    const hard = !m.s && T.of - T.n <= 3, rate = s.set.pace * (hard ? .86 : 1); T.u += dt / m.dur * rate; T.beatAt -= dt; if (T.beatAt <= 0) { const L = m.s ? 2.4 : m.dur / rate; beat(T.n / T.of, L); T.beatAt = L; }
+    const p = m.anim(T.u % 1), q = { ...(m.side && T.side ? flip(p) : p), pant: 1 }; if (hard) { const j = Math.sin(T.t * 46) * .006; q.hip = [q.hip[0] + j, q.hip[1], q.hip[2]]; q.nod = (q.nod || 0) - 6; } act = { f: () => q, t: 0, raw: 1 }; world.goal.dist = T.dist - (hard ? .8 : 0);
+    if (m.s) { T.sec = (T.sec || 0) + dt; if (T.sec >= 1) { T.sec -= 1; countRep(); } } else if (T.u >= T.n - (T.side ? Math.floor(T.of / 2) : 0) + .97) countRep(); return;
+  }
+  if (T.phase === 'strike') {
+    T.ring += dt / .95; const el = $('#ring'); if (el && foe) { const [x, y] = world.screen(foe.group.position.x - .15, foe.scale * 1.1, 0), k = 2.6 - 1.6 * Math.max(0, T.ring); el.style.transform = `translate(${x}px,${y}px)`; el.style.opacity = T.ring > 0 && T.hit < 3 && T.hp > 0 ? 1 : 0; el.firstChild.style.transform = `scale(${Math.max(.6, k)})`; }
+    if (T.hit < 3 && T.hp > 0) { if (T.tapped != null) { const off = Math.abs(T.tapped - 1); strike(off < .13 ? 2 : off < .32 ? 1 : 0); T.wait = 1.35; } else if (T.ring > 1.3) { strike(0); T.wait = 1.35; } } else { T.wait -= dt; if (T.wait <= 0 && !T.done) { T.done = true; afterStrikes(); } }
+  }
+}
+
+// ---------- Walks ----------
+let wgoal = 20, geo = null, wl = null, seenFinds = 0;
+function startWalk() { world.setPlace(homePlace()); dropFoe(); hero.setProps([]); hero.setWeapon(wearNow().weapon, wearNow().weaponC); act = { f: ANIM.walk, t: 0, len: 1.15, loop: 1 }; seenFinds = s.walk ? Math.floor((now() - s.walk.from) / 6e4 / G.walkEvery(s)) : 0; }
+function tickWalk(dt) { const a = world.t * (s.walk ? .22 : .16), r = 5.2; hero.group.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); hero.group.rotation.y = a + Math.PI / 2; Object.assign(world.goal, { x: hero.group.position.x, z: hero.group.position.z, az: a + .75 }); const v = world.view; v.x = world.goal.x; v.z = world.goal.z; if (Math.abs(v.az - world.goal.az) > 3) v.az = world.goal.az; if (!s.walk) return; const m = (now() - s.walk.from) / 6e4, el = $('#wt'); if (el && el.firstChild.textContent !== String(Math.floor(Math.min(90, m)))) render(); const n = Math.floor(Math.min(90, m) / G.walkEvery(s)); if (n > seenFinds) { seenFinds = n; const t = G.LORE[(Math.floor(s.walk.from / 6e4) + n - 1) % G.LORE.length]; sfx.coin(); buzz([30, 50, 30]); say(t); toast('<b>You found something</b>+8 coins'); } }
+const geoOff = () => { if (geo != null) navigator.geolocation.clearWatch(geo); geo = null; wl = null; };
+
+// ---------- Extras ----------
+let wake1 = null; const lock = async () => { try { wake1 = await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }, unlock = () => { wake1?.release?.().catch(() => {}); wake1 = null; };
+function demo() { const m = MOVES[moveId], l = G.load(s, moveId); hero.group.position.set(0, 0, 0); hero.group.rotation.y = 0; hero.setWeapon(null); hero.glow.value.fill(0); for (const g of Object.keys(m.gain)) hero.glow.value[Object.keys(G.GROUPS).indexOf(g)] = .5; world.stump.visible = !!m.stump; world.stump.position.set(.14, .25, .44); const k = l.kind || (m.tier ? 'dumbbell' : null), mk = at => ({ at, obj: weight(k, .5) }); hero.setProps(!k ? [] : k === 'bag' || m.hold === 'both' ? [mk('both')] : m.hold === 'pair' ? [mk('L'), mk('R')] : [mk('R')]); act = { f: m.anim, t: 0, len: m.dur, loop: 1 }; }
+const histText = () => ['Ridge Saga playtest', `Level ${G.level(s)}, Power ${G.power(s)}, bosses ${s.bosses}, realm ${G.realm(s).name}`, `Muscles: ${Object.entries(G.STATS).map(([k, n]) => `${n} ${G.muscle(s.mus[k]).l}`).join(', ')}`, `Skills: ${s.perks.map(k => G.PERKS[k][1]).join(', ') || 'none'}. Left out: ${s.ban.map(k => MOVES[k].name).join(', ') || 'nothing'}.`, '', 'NOTES', s.notes || '(none)', '', 'DAYS', ...s.days.map(e => `${new Date(e.d * 864e5).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' })}: ${Object.values(e.sets).reduce((a, b) => a + b, 0)} sets, ${Math.round(e.min)} min, walked ${Math.round(e.walk)} min, felt ${e.feel || 'not said'}, opened ${e.opens}, hurt ${e.hurt}`), '', 'EXERCISES', ...Object.entries(s.hist).map(([k, h]) => `${MOVES[k].name}: ${h.sets} sets${h.best ? `, heaviest ${h.best} ${h.unit}` : ''}`)].join('\n');
+async function copy(text, ok) { const o = $('#copied'); try { await navigator.clipboard.writeText(text); toast(ok); } catch { if (o) { o.innerHTML = '<textarea readonly aria-label="Copy this"></textarea>'; o.firstChild.value = text; o.firstChild.select(); } } }
+const redress = () => { save(); dress(undefined, view !== 'train'); render(1); };
+
+const A = {
+  go(v) { sfx.tap(); if (v === 'home' && !s.made) v = 'title'; show(v, ''); }, tab(v) { tab = v; sfx.tap(); render(); frameView(); if (view === 'hero') play(v === 'body' || !v ? ACT.flex : ACT.hips, 3); }, lookTab(v) { lookTab = v; render(); frameView(); },
+  make() { wake(); show('make'); }, random() { const r = n => Math.floor(Math.random() * n); s.look = { skin: r(6), hair: r(8), hairColor: r(8), beard: s.frame ? 0 : r(6), face: r(4), paint: r(5), paintC: r(8) }; sfx.equip(); redress(); }, next: () => show('kit'),
+  frame(v) { s.frame = +v; if (s.frame) s.look.beard = 0; sfx.equip(); redress(); }, look(v) { const [k, i] = v.split(':'); s.look[k] = +i; sfx.equip(); redress(); }, skin(v) { s.look.skin = +v; redress(); }, hairColor(v) { s.look.hairColor = +v; redress(); }, paintC(v) { s.look.paintC = +v; if (!s.look.paint) s.look.paint = 1; redress(); }, dyetop(v) { s.dye.top = +v; redress(); }, dyelegs(v) { s.dye.legs = +v; redress(); }, dyecloak(v) { s.dye.cloak = +v; redress(); },
+  kind(v) { keepName(); s.kinds = s.kinds.includes(v) ? s.kinds.filter(k => k !== v) : [...s.kinds, v]; save(); render(); }, unit(v) { keepName(); s.unit = v; save(); render(); }, flag(v) { keepName(); s[v] = !s[v]; save(); render(); }, size(v) { keepName(); const [k, w] = v.split(':'), a = s.weights[s.unit][k], n = +w; s.weights[s.unit][k] = a.includes(n) ? a.filter(x => x !== n) : [...a, n].sort((p, q) => p - q); save(); render(1); },
+  kitdone() { keepName(); for (const k of s.kinds) addSize(k); const first = !s.made; s.made = true; G.today(s, today()); save(); navigator.storage?.persist?.(); if (first) { mins = 5; begin(5); } else show('home'); },
+  mins(v) { mins = +v; sfx.tap(); render(); }, fight: () => begin(mins), shuffle() { s.spin++; sfx.equip(); save(); render(); play(ACT.slash, .8, () => play(ACT.hips, 4)); }, bossmode() { bossMode = !bossMode; render(); },
+  skipwarm() { phase('rest'); T.end = 7; T.lastId = null; }, skiprest() { phase('lift'); T.phaseLock = false; }, more15() { T.end += 15; }, stopset() { if (!T.phaseLock) endSet(); }, wt(v) { G.bump(s, cur(), +v); save(); stage(); render(); }, rate(v) { T.rated = G.rate(s, T.lastId, +v); save(); stage(); render(); },
+  other() { const id = cur(), n = G.choose(s, MOVES[id].pat, today(), T.p.sets); if (!n) { toast('That’s the only one that fits right now.'); return; } T.p.sets = T.p.sets.map((x, i) => i >= T.i && x === id ? n : x); stage(); render(); }, pause() { T.paused = !T.paused; hush(); render(); }, quit: () => finish(),
+  hurt() { const id = T.phase === 'strike' ? T.lastId : cur(), d = today(); if (s.hurt.day !== d) s.hurt = { day: d, ids: [] }; s.hurt.ids.push(id); G.today(s, d).hurt++; T.paused = 'hurt'; hush(); save(); render(); },
+  swap() { const d = today(); T.paused = false; T.p.sets = T.p.sets.slice(0, T.i).concat(T.p.sets.slice(T.i).map(id => G.allowed(s, id, d) ? id : null).filter(Boolean)); if (T.i >= T.p.sets.length) { const o = Object.keys(PATS).map(p => G.choose(s, p, d)).find(Boolean); if (!o) return finish(); T.p.sets.push(o); } T.lastId = null; phase('rest'); T.end = 20; },
+  feel(v) { G.today(s, today()).feel = v; last.feel = v; save(); sfx.tap(); render(); }, openowed() { cards = G.chest(s, { luck: (s.owed - 1) + (G.twist(s, today()).luck || 0), boss: s.owed === 3 }); s.owed = 0; picked = -1; save(); world.setPlace(homePlace(), s.camp); dropFoe(); view = 'chest'; sfx.chest(); play(ACT.cheer, 1.2); render(); frameView(); },
+  card(v) { picked = +v; const c = cards[picked]; G.take(s, c); save(); c.item ? sfx.level() : sfx.coin(); world.burst(0, 1.3, .3, c.item ? G.RARITY[G.ITEMS[c.item].r][1] : '#ffc145', 80, 3.4); if (c.item) dressWith(c.item); play(ACT.flex, 2.4, () => play(ACT.hips, 4)); render(); }, equipnow() { const id = cards[picked].item; s.worn[G.ITEMS[id].slot] = id; sfx.equip(); dress(); save(); show('home'); },
+  wear(v) { const sl = G.ITEMS[v].slot; if (s.worn[sl] === v) delete s.worn[sl]; else s.worn[sl] = v; sfx.equip(); redress(); if (sl === 'weapon') play(ACT.slash, .9, () => play(ACT.hips, 4)); }, try(v) { dressWith(v); sfx.equip(); }, buy(v) { const it = G.shop(s, today()).find(x => x.id === v); if (!it || s.coins < it.cost || s.items.includes(v)) return; s.coins -= it.cost; s.items.push(v); s.worn[G.ITEMS[v].slot] = v; sfx.coin(); redress(); play(ACT.cheer, 1.2, () => play(ACT.hips, 4)); toast(`<b>${G.ITEMS[v].name}</b>is yours`); },
+  camp(v) { const c = G.CAMP[v][1][s.camp[v]]; if (!c || s.coins < c) return; s.coins -= c; s.camp[v]++; save(); sfx.kill(); sfx.coin(); world.setPlace(homePlace(), s.camp); world.shake = .8; render(1); toast(`<b>${G.CAMP[v][0]}</b>improved`); }, perk(v) { const x = G.PERKS[v]; if (!x || G.perk(s, v) || G.points(s) < 1 || G.level(s) < x[3]) return; s.perks.push(v); save(); sfx.level(); play(ACT.roar, 1.8, () => play(ACT.hips, 4)); render(1); toast(`<b>${x[1]}</b>learned`); },
+  set(v) { s.set[v] = !s.set[v]; save(); wake(); sfx.tap(); render(1); }, pace(v) { s.set.pace = +v; save(); render(1); }, restt(v) { s.set.rest = +v; save(); render(1); }, goal(v) { s.goal = +v; save(); render(1); }, growt() { s.grow = !s.grow; redress(); }, demo(v) { moveId = v; demo(); render(1); frameView(); }, ban(v) { s.ban = s.ban.includes(v) ? s.ban.filter(x => x !== v) : [...s.ban, v]; save(); render(1); }, easy(v) { if (s.easy[v]) delete s.easy[v]; else s.easy[v] = true; save(); render(1); },
+  copy: () => copy(histText(), '<b>Copied</b>Paste it to Claude'), backup: () => copy(JSON.stringify(s), '<b>Backup copied</b>Paste it somewhere safe'), restore() { let x = null; try { x = G.clean(JSON.parse($('#paste').value), now()); } catch { /* not a backup */ } if (!x) { toast('That doesn’t look like a backup.'); return; } s = x; save(); dress(); show('home'); toast('<b>Welcome back</b>'); }, wipe() { s = G.fresh(now()); save(); try { if (!sandbox) localStorage.removeItem('quarry-save'); } catch { /* fine */ } dress(); show('title'); },
+  wgoal(v) { wgoal = +v; render(); }, walkgo() { wake(); s.walk = { from: now(), goal: wgoal, dist: 0 }; seenFinds = 0; save(); say('Off we go.'); render(); }, geo() { if (geo != null) { geoOff(); render(); return; } if (!navigator.geolocation) return toast('This device can’t track distance.'); geo = navigator.geolocation.watchPosition(p => { const c = p.coords; if (!s.walk || c.accuracy > 35) return; if (wl) { const k = Math.PI / 180, x = (c.longitude - wl.longitude) * k * Math.cos(c.latitude * k), y = (c.latitude - wl.latitude) * k, d = Math.hypot(x, y) * 6371e3; if (d < 8) return; if (d < 200) s.walk.dist += d; } wl = c; save(); if (view === 'walk') render(); }, () => { geoOff(); toast('Location is off, so only time is counted.'); render(); }, { enableHighAccuracy: true }); render(); },
+  walkend() { const m = (now() - s.walk.from) / 6e4, d = today(), b = { ...s.mus }, x0 = s.xp, l0 = G.level(s); geoOff(); s.walk = null; if (m < 1) { save(); show('home'); return; } walked(m, d, b, x0, l0); },
+  did(v) { const [k, m] = v.split(':'), d = today(), b = { ...s.mus }, x0 = s.xp, l0 = G.level(s), c0 = s.coins; if (k === 'walk') return walked(+m, d, b, x0, l0); const room = Math.max(0, 26 - G.setsToday(s, d)), n = Math.min(room, Math.round(m / 1.5)), pats = Object.keys(PATS); for (let i = 0; i < n; i++) { const p = pats[i % 7]; G.today(s, d).sets[p]++; } const each = n * 20 / 7; G.gain(s, Object.fromEntries(Object.keys(G.GROUPS).map(g => [g, each]))); if (n) { G.markTrained(s, pats.slice(0, n), now()); G.quest(s, 'any', 1, d); } const paid = G.claim(s, d); weekly(d); if (n >= 6) s.owed = Math.max(1, s.owed); s.coins += n * 4; last = { head: 'Good work', rows: Object.keys(G.GROUPS).map(g => [g, b[g], s.mus[g]]).filter(r => r[2] > r[1]).slice(0, 6), xp: s.xp - x0, coins: s.coins - c0, level: G.level(s) > l0 ? G.level(s) : 0, paid }; save(); reveal(b); },
+  dev(v) { if (v === 'day') { shift++; world.place = ''; goHome(); } if (v === 'xp') { G.gain(s, Object.fromEntries(Object.keys(G.STATS).map(g => [g, 120]))); s.coins += 500; s.slain = 9; dress(); } if (v === 'fast') { speed = speed === 1 ? 12 : 1; toast('Speed ×' + speed); } save(); render(); frameView(); },
+};
+function walked(m, d, b, x0, l0) { const c0 = s.coins, r = G.walkEnd(s, m, d, now()), paid = G.claim(s, d); weekly(d); if (r.chest) s.owed = Math.max(1, s.owed); last = { walk: 1, head: `${Math.round(m)} minutes`, rows: ['stamina', 'legs'].map(g => [g, b[g], s.mus[g]]).filter(q => q[2] > q[1]), xp: s.xp - x0, coins: s.coins - c0, level: G.level(s) > l0 ? G.level(s) : 0, paid }; save(); reveal(b); }
+function dressWith(id) { const keep = { ...s.worn }; s.worn = { ...s.worn, [G.ITEMS[id].slot]: id }; dress(); s.worn = keep; }
+const keepName = () => { const n = $('#name'); if (n) s.name = n.value.trim().slice(0, 16); }, addSize = k => { const el = $('#add-' + k), n = Math.round((el?.value || 0) * 10) / 10, a = s.weights[s.unit][k]; if (n > 0 && n <= 200 && !a.includes(n)) a.push(n), a.sort((p, q) => p - q); };
+
+// ---------- Input ----------
+ui.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { wake(); A[b.dataset.a]?.(b.dataset.v); } });
+ui.addEventListener('change', e => { if (e.target.id?.startsWith('add-')) { keepName(); addSize(e.target.id.slice(4)); save(); render(1); } });
+let typing; ui.addEventListener('input', e => { if (e.target.id === 'notes') { s.notes = e.target.value.slice(0, 8000); clearTimeout(typing); typing = setTimeout(save, 400); } if (e.target.id === 'name') { s.name = e.target.value.trim().slice(0, 16); save(); } });
+let drag = null; addEventListener('pointerdown', e => { if (T?.phase === 'strike' && !T.paused && T.hit < 3 && T.ring > .25 && T.tapped == null) { T.tapped = T.ring; return; } if (e.target.id === 'world') { drag = { x: e.clientX, at: spin, moved: 0 }; } });
+addEventListener('pointermove', e => { if (drag) { spin = drag.at - (e.clientX - drag.x) * .009; drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x)); } }); addEventListener('pointerup', () => { if (drag && drag.moved < 6 && ['home', 'hero'].includes(view)) { wake(); sfx.swing(); const p = [ACT.flex, ACT.flex2, ACT.cheer, ACT.roar][Math.floor(Math.random() * 4)]; play(p, 2, () => play(ACT.hips, 4)); } drag = null; }); addEventListener('pointercancel', () => { drag = null; });
+addEventListener('keydown', e => { if (e.code === 'Space' && T?.phase === 'strike') { e.preventDefault(); if (T.ring > .25 && T.tapped == null) T.tapped = T.ring; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !sandbox) { if (T && !T.paused && T.phase !== 'rest') { T.paused = true; hush(); render(); } return; } if (T) lock(); else { G.today(s, today()).opens++; save(); if (view === 'home') { world.setPlace(homePlace(), s.camp); render(); } if (view === 'walk') render(); } });
+addEventListener('hashchange', () => location.reload());
+
+// ---------- The loop ----------
+let prev = 0; function frame(t) {
+  requestAnimationFrame(frame); let dt = Math.min(.1, (t - prev) / 1000 || 0); prev = t; if (document.hidden && !sandbox) return; dt *= speed; if (hitStop > 0) { hitStop -= dt; dt *= .05; }
+  if (T) tickTrain(dt); if (view === 'walk') tickWalk(dt);
+  const run = (a, h) => { if (!a) return; if (a.raw) { h.pose(a.f(a.t), dt); return; } a.t += dt / a.len; if (a.t >= 1 && a.then) { const k = a.then; a.then = null; k(); } h.pose(a.f([ACT.chop, ACT.slash, ACT.leap, ACT.hit, ACT.die, ACT.roar].includes(a.f) ? Math.min(1, a.t) : a.t % 1), dt); };
+  for (const q of slide) { q.t = Math.min(1, q.t + dt / q.d); const k = q.t * q.t * (3 - 2 * q.t); q.o.position.x = q.x0 + (q.x - q.x0) * k; q.o.position.z = q.z0 + (q.z - q.z0) * k; q.o.rotation.y = q.r0 + q.turn * k; } slide = slide.filter(q => q.t < 1);
+  run(act, hero); if (foe) run(foeAct, foe); const g = hero.glow.value, rest = view === 'moves' ? .4 : 0; for (let i = 0; i < 7; i++) if (g[i] > rest) g[i] = Math.max(rest, g[i] - dt * 1.1);
+  world.shift += ((world.goalShift || 0) - world.shift) * (1 - Math.exp(-dt * 5)); if (['home', 'hero', 'market', 'make', 'title', 'result', 'chest'].includes(view)) { const b = world.goal.az; world.goal.az += spin; world.render(dt); world.goal.az = b; } else world.render(dt);
+}
+const away = s.days.length ? today() - s.days.at(-1).d : 0; const back = s.days.filter(G.active).at(-1); if (s.made) { G.today(s, today()).opens++; if (back && today() - back.d >= 3) { if (G.perk(s, 'back')) s.owed = Math.max(1, s.owed); setTimeout(() => toast(`<b>Good to see you, ${esc(s.name || 'wanderer')}</b>Everything is right where you left it.`, 3800), 900); } save(); }
+G.quests(s, today()); dress(); world.setPlace(homePlace(), s.camp); goHome(); world.shot({ az: .9, dist: 9, y: 1.4, el: .1 }, 1); show(s.made ? (s.walk ? 'walk' : 'home') : 'title'); document.body.classList.add('up'); requestAnimationFrame(frame);
+if (sandbox) window.game = { get s() { return s; }, get T() { return T; }, get view() { return view; }, A, world, get hero() { return hero; }, G, set speed(v) { speed = v; }, set shift(v) { shift = v; } };

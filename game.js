@@ -1,486 +1,177 @@
-// Rules and content. No page code in here, so the numbers are easy to tune and test.
-const Game = (() => {
-  const CAP = 4;                                   // rounds that count per day
-  const REST_LOADS = 1, REST_POWER = 2;            // extra on the first round after a full day off
+// The rules. No screens in here, so everything can be tested and tuned.
+import { MOVES, PATS } from './moves.js';
+export const GROUPS = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', core: 'Core', legs: 'Legs', glutes: 'Glutes' };
+export const STATS = { ...GROUPS, stamina: 'Stamina' };
+const PAT_GROUPS = { squat: ['legs', 'glutes'], hinge: ['glutes', 'back'], push: ['chest', 'shoulders'], pull: ['back', 'arms'], arms: ['arms', 'shoulders'], core: ['core'], carry: ['core', 'back'] };
+export const dayOf = t => { const d = new Date(t); return Math.floor((t - d.getTimezoneOffset() * 6e4) / 864e5); };
+export const rng = seed => { let a = (seed * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const FULL = 26;   // sets in a day before the body has had enough
 
-  // ---------- Training ----------
-  const PATS = { squat: 'Legs', hinge: 'Hips', push: 'Push', pull: 'Pull', arms: 'Arms', carry: 'Carry', core: 'Core' };
-  const ATTR = { squat: 'legs', hinge: 'legs', push: 'might', pull: 'might', arms: 'might', carry: 'grit', core: 'grit' };
-  const ATTRS = { might: 'Might', legs: 'Legs', grit: 'Grit', fame: 'Fame' };
+// ---------- Growing ----------
+export const need = l => l === 1 ? 14 : 26 + l * 9;                                   // muscle xp from level l to l+1
+export const muscle = xp => { let l = 1; while (xp >= need(l)) { xp -= need(l); l++; } return { l, at: xp, of: need(l), f: xp / need(l) }; };
+export const size = xp => { const m = muscle(xp); return Math.min(1, 1.04 * (1 - Math.exp(-(m.l - 1 + m.f) / 15))); };   // how big the muscle looks, 0..1
+const step = l => 70 + l * 45;
+export const heroLevel = xp => { let l = 1; while (xp >= step(l)) { xp -= step(l); l++; } return { l, at: xp, of: step(l), f: xp / step(l) }; };
+export const TITLES = [[1, 'Thrall'], [3, 'Farmhand'], [6, 'Raider'], [10, 'Shieldbearer'], [14, 'Berserker'], [19, 'Champion'], [25, 'Jarl'], [32, 'King’s Bane'], [40, 'Living Legend']];
+export const title = l => TITLES.filter(t => l >= t[0]).at(-1)[1];
 
-  // Exercises for each slot in a round: [realm where it joins, move]. Earlier ones stay in rotation.
-  const SLOTS = {
-    squat: [[0, 'squat'], [0, 'airsquat'], [0, 'split'], [1, 'lunge'], [1, 'sumosquat'], [2, 'frontsquat']],
-    hinge: [[0, 'deadlift'], [0, 'rdl'], [0, 'swing'], [1, 'bridge'], [1, 'stagger'], [2, 'sumodl']],
-    push: [[0, 'ohp'], [0, 'pushup'], [0, 'floorpress'], [1, 'press'], [2, 'pushpress']],
-    pull: [[0, 'row'], [0, 'bentrow'], [1, 'fly'], [2, 'pullover']],
-    bi: [[0, 'curl'], [0, 'hammercurl'], [2, 'revcurl']],
-    tri: [[0, 'triceps'], [0, 'lateral'], [1, 'kickback'], [2, 'frontraise']],
-    carry: [[0, 'carry'], [0, 'rack'], [1, 'waiter']],
-    core: [[0, 'plank'], [0, 'deadbug'], [1, 'twist'], [1, 'side'], [2, 'halo'], [2, 'crawl']],
-  };
+// ---------- Things to find and wear ----------
+export const RARITY = [['Common', '#a9b4bd', 60], ['Fine', '#5fb7e8', 160], ['Epic', '#c47bff', 420], ['Legendary', '#ffb52e', 1100]];
+const I = (slot, r, name, w) => ({ slot, r, name, w });
+export const ITEMS = {
+  club: I('weapon', 0, 'Knotted Club', { weapon: 'club' }), axe1: I('weapon', 0, 'Woodcutter’s Axe', { weapon: 'axe' }), sword1: I('weapon', 1, 'Raider’s Sword', { weapon: 'sword' }), hammer1: I('weapon', 1, 'Forge Hammer', { weapon: 'hammer' }), axe2: I('weapon', 2, 'Moonbite', { weapon: 'axe', weaponC: '#8fd6ff' }), great1: I('weapon', 2, 'Widowmaker', { weapon: 'greataxe', weaponC: '#c8b8a8' }), sword2: I('weapon', 3, 'Dawnbreaker', { weapon: 'sword', weaponC: '#ffd257' }), frost: I('weapon', 3, 'Winter’s Edge', { weapon: 'frost' }), great2: I('weapon', 3, 'Surtr’s Ember', { weapon: 'greataxe', weaponC: '#ff7a3a' }),
+  cap: I('helm', 0, 'Leather Cap', { helm: 'cap' }), nasal: I('helm', 1, 'Iron Helm', { helm: 'nasal' }), wolf: I('helm', 1, 'Grey Wolf Hood', { helm: 'wolf' }), horned: I('helm', 2, 'Horned Helm', { helm: 'horned' }), wolf2: I('helm', 2, 'White Wolf Hood', { helm: 'wolf', helmC: '#e8eef2' }), gold: I('helm', 3, 'Golden Horns', { helm: 'horned', helmC: '#ffcb4f' }), crown: I('helm', 3, 'Jarl’s Crown', { helm: 'crown' }),
+  tank: I('top', 0, 'Rough Tunic', { top: 'tank' }), tunic: I('top', 0, 'Short-Sleeve Tunic', { top: 'tunic' }), long: I('top', 1, 'Winter Tunic', { top: 'long' }), fur: I('top', 1, 'Bear Vest', { top: 'fur', topC: '#5b4734' }), mail: I('top', 2, 'Ringmail', { top: 'mail', topC: '#8d99a3' }), fur2: I('top', 2, 'White Bear Vest', { top: 'fur', topC: '#e3e6e4' }), mail2: I('top', 3, 'Golden Mail', { top: 'mail', topC: '#e6b048' }),
+  trews: I('legs', 0, 'Wool Trousers', { legs: 'trousers' }), shorts: I('legs', 0, 'Training Shorts', { legs: 'shorts' }), baggy: I('legs', 1, 'Rus Trousers', { legs: 'baggy' }),
+  shoes: I('boots', 0, 'Turnshoes', { boots: 'low' }), furb: I('boots', 1, 'Fur Boots', { boots: 'fur', bootsC: '#5a4330' }), high: I('boots', 1, 'Riding Boots', { boots: 'high', bootsC: '#2d211a' }), furw: I('boots', 2, 'Snowfox Boots', { boots: 'fur', bootsC: '#eef2f4' }),
+  lbr: I('bracers', 0, 'Leather Bracers', { bracers: 'leather' }), sbr: I('bracers', 1, 'Iron Bracers', { bracers: 'steel', bracersC: '#a3afb8' }), gbr: I('bracers', 3, 'Oath Rings', { bracers: 'steel', bracersC: '#ffc64a' }),
+  fpad: I('pads', 1, 'Bearskin Shoulders', { pads: 'fur' }), spad: I('pads', 2, 'Steel Shoulders', { pads: 'steel' }), wpad: I('pads', 2, 'Snow Wolf Shoulders', { pads: 'fur', padsC: '#eef2f4' }), gpad: I('pads', 3, 'Sun Shoulders', { pads: 'steel', padsC: '#ffc64a' }),
+  cloak: I('cloak', 1, 'Traveller’s Cloak', { cloak: 1 }), cloak2: I('cloak', 2, 'Fur Cloak', { cloak: 'fur' }), cloak3: I('cloak', 3, 'Cloak of the Fallen King', { cloak: 'fur', cloakC: '#3a2a68' }),
+};
+export const SLOTS = { weapon: 'Weapon', helm: 'Helm', top: 'Top', legs: 'Legs', boots: 'Boots', bracers: 'Bracers', pads: 'Shoulders', cloak: 'Cloak' };
+export const DYEABLE = { top: 'topC', legs: 'legsC', cloak: 'cloakC' };
+const itemPower = r => [3, 7, 13, 22][r];
 
-  // n = reps, secs = timed, side = each side. bell = uses a weight, and `bare` is the no-equipment swap.
-  // tier = how heavy to start: 1 light, 2 medium, 3 heavy. two = uses a pair if you have one. free = no weight needed.
-  const M = (pat, name, o) => ({ pat, name, ...o });
-  const MOVES = {
-    // Legs
-    squat: M('squat', 'Goblet squats', { n: 10, bell: 1, tier: 2, how: 'Hold the weight at your chest. Sit down between your hips.',
-      bare: { name: 'Slow squats', how: 'Three counts down, then stand tall.' }, easy: { name: 'Squats to a chair', free: 1, how: 'Tap the chair, then stand. No weight needed.' } }),
-    airsquat: M('squat', 'Squats with a calf raise', { n: 12, how: 'No weight. Squat, stand, then rise onto your toes at the top.',
-      easy: { name: 'Squats to a chair', n: 8, how: 'Tap the chair, then stand.' } }),
-    split: M('squat', 'Split squats', { n: 8, side: 1, bell: 1, tier: 1, two: 1, how: 'One foot forward, one back. Drop straight down, weight at your side.',
-      bare: { how: 'One foot forward, one back. Drop straight down.' }, easy: { name: 'Supported split squats', n: 5, free: 1, how: 'Hold a wall or chair. Go only as low as feels good.' } }),
-    lunge: M('squat', 'Reverse lunges', { n: 8, side: 1, bell: 1, tier: 1, two: 1, how: 'Step back quietly, lower under control, push through the front heel.',
-      bare: {}, easy: { name: 'Supported lunges', n: 5, free: 1, how: 'Hold a wall or chair and make them shallow.' } }),
-    sumosquat: M('squat', 'Sumo squats', { n: 10, bell: 1, tier: 3, how: 'Wide stance, toes out. Hang the weight between your legs and sit straight down.',
-      bare: { name: 'Wide squats', how: 'Wide stance, toes out. Sit straight down.' }, easy: { name: 'Half sumo squats', n: 8, free: 1, how: 'No weight. Go halfway down.' } }),
-    frontsquat: M('squat', 'Front squats', { n: 8, bell: 1, tier: 2, two: 1, how: 'Weight at your shoulders, elbows up. Sit down tall. One weight? Hold it at your chest.',
-      bare: { name: 'Pause squats', how: 'Hold two counts at the bottom of each one.' }, easy: { name: 'Squats to a chair', free: 1, how: 'Tap the chair, then stand. No weight needed.' } }),
-    // Hips
-    deadlift: M('hinge', 'Deadlifts', { n: 10, bell: 1, tier: 3, two: 1, how: 'Push your hips back, keep your back long, then stand tall.',
-      bare: { name: 'Hip hinges', how: 'Hands on hips. Push them back, then stand tall.' }, easy: { name: 'Deadlifts from a chair', n: 8, how: 'Rest the weight on a chair seat so you bend less.' } }),
-    rdl: M('hinge', 'Romanian deadlifts', { n: 10, bell: 1, tier: 2, two: 1, how: 'Soft knees. Slide the weight down your thighs until your hamstrings feel tight.',
-      bare: { name: 'Slow hip hinges', how: 'Soft knees. Three counts down, then stand tall.' }, easy: { name: 'Half-range deadlifts', n: 8, how: 'Only go as low as your knees.' } }),
-    swing: M('hinge', 'Kettlebell swings', { n: 15, bell: 1, tier: 2, only: 'kettlebell', how: 'Snap your hips. Your arms just guide the bell.',
-      easy: { name: 'Kettlebell deadlifts', n: 8, how: 'Push your hips back, keep your back long, then stand tall.' } }),
-    bridge: M('hinge', 'Hip bridges', { n: 12, bell: 1, tier: 2, how: 'On your back, feet flat, weight resting on your hips. Drive up and pause.',
-      bare: { how: 'On your back, feet flat. Drive your hips up and pause.' }, easy: { name: 'Small hip bridges', n: 8, free: 1, how: 'No weight. Lift only as high as feels good.' } }),
-    stagger: M('hinge', 'Staggered deadlifts', { n: 8, side: 1, bell: 1, tier: 2, how: 'One foot back on its toes for balance. Hinge over the front leg.',
-      bare: { name: 'Staggered hinges', how: 'One foot back on its toes. Hinge over the front leg.' }, easy: { name: 'Supported hinges', n: 6, free: 1, how: 'Hold a chair with one hand. No weight.' } }),
-    sumodl: M('hinge', 'Sumo deadlifts', { n: 10, bell: 1, tier: 3, how: 'Wide stance, toes out. Weight between your feet. Chest up and stand.',
-      bare: { name: 'Wide hip hinges', how: 'Wide stance. Push your hips back, then stand tall.' }, easy: { name: 'Raised sumo deadlifts', n: 8, how: 'Lift from a chair or a stack of books.' } }),
-    // Push
-    ohp: M('push', 'Overhead presses', { n: 8, bell: 1, tier: 1, two: 1, how: 'Ribs down, squeeze your glutes. Press straight up. One weight? Use both hands.',
-      bare: { name: 'Backpack presses', how: 'Hold the bag at your chest and press it overhead.' }, easy: { name: 'Seated presses', n: 6, how: 'Sit tall and use a lighter weight.' } }),
-    pushup: M('push', 'Push-ups', { n: 8, how: 'Body in one line. Lower with control.', easy: { name: 'Wall push-ups', how: 'Hands on a wall. Step back until it feels like work.' } }),
-    floorpress: M('push', 'Floor presses', { n: 10, bell: 1, tier: 2, two: 1, how: 'On your back, knees up. Press until your arms are straight. One weight? Use both hands.',
-      bare: { name: 'Backpack floor presses', how: 'On your back, knees up. Press the bag until your arms are straight.' }, easy: { name: 'Light floor presses', n: 6, how: 'Go lighter and slower.' } }),
-    press: M('push', 'One-arm overhead presses', { n: 6, side: 1, bell: 1, tier: 1, how: 'Press up beside your ear without leaning away.',
-      bare: { name: 'Backpack presses', n: 8, side: 0, how: 'Hold the bag at your chest and press it overhead.' }, easy: { name: 'Seated one-arm presses', n: 5, how: 'Sit tall and use a lighter weight.' } }),
-    pushpress: M('push', 'Push presses', { n: 8, bell: 1, tier: 2, two: 1, how: 'Small dip at the knees, then drive the weight overhead with your legs.',
-      bare: { name: 'Backpack push presses', how: 'Small dip, then drive the bag overhead.' }, easy: { name: 'Light overhead presses', n: 6, how: 'Skip the dip and go lighter.' } }),
-    // Pull
-    row: M('pull', 'One-arm rows', { n: 10, side: 1, bell: 1, tier: 2, how: 'One hand on a chair. Pull the weight to your hip.',
-      bare: { name: 'Backpack rows', how: 'One hand on a chair. Pull the bag to your hip.' }, easy: { name: 'Light rows', n: 6, how: 'Go lighter and slower. One hand on a chair.' } }),
-    bentrow: M('pull', 'Bent-over rows', { n: 10, bell: 1, tier: 2, two: 1, how: 'Hinge forward with a long back. Pull to your ribs. One weight? Use both hands.',
-      bare: { name: 'Bent-over backpack rows', how: 'Hinge forward with a long back. Pull the bag to your ribs.' }, easy: { name: 'Light bent-over rows', n: 6, how: 'Go lighter and stand a little taller.' } }),
-    fly: M('pull', 'Reverse flies', { n: 10, bell: 1, tier: 1, two: 1, how: 'Hinge forward. Lift the weights out wide, slowly. One weight? Do one arm, then the other.',
-      bare: { name: 'Bent-over arm raises', how: 'Hinge forward. Raise both arms wide and squeeze your shoulder blades.' }, easy: { name: 'Standing pull-aparts', free: 1, how: 'Stand tall. Open your arms wide and squeeze your shoulder blades.' } }),
-    pullover: M('pull', 'Pullovers', { n: 8, bell: 1, tier: 1, how: 'On your back, one weight in both hands. Reach it slowly over your head, then pull it back.',
-      bare: { name: 'Backpack pullovers', how: 'On your back. Reach the bag slowly over your head, then pull it back.' }, easy: { name: 'Short pullovers', n: 6, how: 'Lighter, and only halfway back.' } }),
-    // Arms and shoulders
-    curl: M('arms', 'Biceps curls', { n: 10, bell: 1, tier: 1, two: 1, how: 'Elbows pinned to your sides, palms up. Lower slowly. One weight? Use both hands.',
-      bare: { name: 'Backpack curls', how: 'Hold the bag’s top handle. Elbows pinned, curl it up.' }, easy: { name: 'Light curls', n: 6, how: 'Go lighter and slower.' } }),
-    hammercurl: M('arms', 'Hammer curls', { n: 10, bell: 1, tier: 1, two: 1, how: 'Thumbs up, like holding a hammer. Elbows stay still.',
-      bare: { name: 'Backpack hammer curls', how: 'Hold the bag’s straps, thumbs up. Curl.' }, easy: { name: 'Light hammer curls', n: 6, how: 'Go lighter and slower.' } }),
-    revcurl: M('arms', 'Reverse curls', { n: 8, bell: 1, tier: 1, two: 1, how: 'Palms down. Go lighter than your normal curls.',
-      bare: { name: 'Backpack reverse curls', how: 'Palms down on the handle. Curl it up.' }, easy: { name: 'Light reverse curls', n: 6, how: 'Go lighter and slower.' } }),
-    triceps: M('arms', 'Triceps extensions', { n: 10, bell: 1, tier: 1, how: 'One weight in both hands overhead. Lower it behind your head, then straighten.',
-      bare: { name: 'Backpack triceps extensions', how: 'Bag overhead. Lower it behind your head, then straighten.' }, easy: { name: 'Wall triceps presses', free: 1, how: 'Hands on a wall, elbows in. Lean in, then push away.' } }),
-    lateral: M('arms', 'Lateral raises', { n: 10, bell: 1, tier: 1, two: 1, how: 'Lift out to your sides, only to shoulder height. Use your lightest. One weight? Swap arms.',
-      bare: { name: 'Arm circles', n: 15, how: 'Arms wide. Small slow circles, both directions.' }, easy: { name: 'Bent-arm raises', n: 8, how: 'Bend your elbows to make it easier.' } }),
-    kickback: M('arms', 'Triceps kickbacks', { n: 10, side: 1, bell: 1, tier: 1, how: 'Hinge forward, elbow high and still. Straighten your arm behind you.',
-      bare: { name: 'Wall triceps presses', side: 0, how: 'Hands on a wall, elbows in. Lean in, then push away.' }, easy: { name: 'Light kickbacks', n: 6, how: 'Go lighter and slower.' } }),
-    frontraise: M('arms', 'Front raises', { n: 8, bell: 1, tier: 1, two: 1, how: 'Lift straight in front, only to shoulder height. No swinging.',
-      bare: { name: 'Backpack front raises', how: 'Lift a light bag to shoulder height.' }, easy: { name: 'Light front raises', n: 6, how: 'Go lighter and stop at chest height.' } }),
-    // Carry
-    carry: M('carry', 'Farmer’s carry', { secs: 40, bell: 1, tier: 3, two: 1, how: 'Weight at your side, walk tall. One weight? Swap hands halfway.',
-      bare: { name: 'Backpack carry', how: 'Fill a bag with something heavy. Hug it and walk tall.' }, easy: { name: 'Short carry', secs: 20, how: 'Go lighter, and walk tall.' } }),
-    rack: M('carry', 'Front-loaded carry', { secs: 40, bell: 1, tier: 2, how: 'Hug the weight to your chest. Ribs down, walk tall.',
-      bare: { name: 'Bear-hug carry', how: 'Hug a heavy bag to your chest and walk tall.' }, easy: { name: 'Short front carry', secs: 20, how: 'Go lighter, and walk tall.' } }),
-    waiter: M('carry', 'Overhead carry', { secs: 30, bell: 1, tier: 1, how: 'One arm locked overhead, ribs down. Swap arms halfway.',
-      bare: { name: 'Bear-hug carry', how: 'Hug a heavy bag to your chest and walk tall.' }, easy: { name: 'Short front carry', secs: 20, how: 'Hold it at your chest instead.' } }),
-    // Core
-    plank: M('core', 'Plank', { secs: 30, how: 'Elbows under shoulders. Squeeze everything.', easy: { name: 'Knee plank', secs: 20, how: 'Same thing, with your knees down.' } }),
-    deadbug: M('core', 'Dead bugs', { n: 8, side: 1, how: 'On your back. Lower the opposite arm and leg, keeping your back flat on the floor.', easy: { name: 'Heel taps', how: 'On your back, knees up. Tap one heel down at a time.' } }),
-    twist: M('core', 'Seated twists', { n: 8, side: 1, bell: 1, tier: 1, how: 'Lean back a little, chest tall. Turn your ribs, not just your arms.', bare: {}, easy: { name: 'Easy seated twists', free: 1, how: 'No weight, heels down, small turns.' } }),
-    side: M('core', 'Side plank', { secs: 20, side: 1, how: 'Hand or elbow under your shoulder. Lift your hips.', easy: { name: 'Side plank, knees down', secs: 15, how: 'Bend your knees and lift your hips.' } }),
-    halo: M('core', 'Halos', { n: 6, side: 1, bell: 1, tier: 1, how: 'Circle the weight slowly around your head. Ribs stay down.', bare: { name: 'Standing knee drives', n: 10, how: 'Hands behind your head. Drive one knee up, slowly.' }, easy: { name: 'Light halos', n: 4, how: 'Go lighter and make the circle small.' } }),
-    crawl: M('core', 'Bear crawl', { secs: 25, how: 'Hands and feet, knees just off the floor. Small steps.', easy: { name: 'Hands-and-knees crawl', how: 'Knees down. Move slowly.' } }),
-    // Not strength
-    walk: { name: 'Walk or easy jog', secs: 300, how: 'You should be able to talk. Put the phone in your pocket.', easy: { name: 'Gentle walk', how: 'Any pace at all. Indoors counts.' } },
-    march: { name: 'March in place', secs: 30, how: 'Easy pace. Stop if this hurts too.' },
-  };
+export const PERKS = {
+  last: ['Might', 'Last Stand', 'The final 3 reps of every set give double XP.', 2], heavy: ['Might', 'Heavy Hands', 'Your strikes hit 25% harder.', 4], titan: ['Might', 'Titan Blood', 'All muscle XP is up 15%.', 9], chain: ['Might', 'Battle Rhythm', 'Three perfect strikes in a row stagger the enemy for bonus damage.', 13],
+  small: ['Grit', 'Small Fires', '5-minute workouts give 50% more XP. For the hard days.', 2], rest: ['Grit', 'Deep Rest', 'Rested muscles earn even more: +50% instead of +25%.', 5], wind: ['Grit', 'Second Wind', 'After your 8th set, every set gives 30% more XP.', 8], back: ['Grit', 'Homecoming', 'Coming back after 3 or more days away starts with a free chest.', 12],
+  eye: ['Fortune', 'Raven’s Eye', 'Better odds of rare loot in every chest.', 3], path: ['Fortune', 'Pathfinder', 'Walks turn up finds more often.', 3], haggle: ['Fortune', 'Silver Tongue', 'Everything in the shop costs 25% less.', 7], four: ['Fortune', 'Greedy Hands', 'Chests show 4 cards instead of 3.', 11],
+};
+export const CAMP = { fire: ['Fire pit', [80, 220]], rack: ['Weight rack', [60, 180, 400]], banner: ['Banners', [90, 260]], house: ['Your home', [250, 900]], boat: ['Longship', [600]], statue: ['Statue of you', [1500]] };
 
-  const SIZES = {
-    lb: { dumbbell: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50], kettlebell: [10, 15, 18, 20, 26, 30, 35, 44, 53] },
-    kg: { dumbbell: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24], kettlebell: [4, 6, 8, 10, 12, 16, 20, 24, 28] },
-  };
-  const KINDS = ['dumbbell', 'kettlebell'];
+export const REALMS = [
+  { place: 'fjord', name: 'The Quiet Fjord', foes: ['raider', 'draugr'], kills: 3, boss: 'keeper', need: 95, line: 'Something has been stealing the light from the coast.' },
+  { place: 'fen', name: 'The Drowned Fen', foes: ['bogman', 'troll', 'draugr'], kills: 5, boss: 'mireking', need: 190, line: 'The drums under the water never stop.' },
+  { place: 'ridge', name: 'The Frozen Ridge', foes: ['icedraugr', 'raider', 'troll'], kills: 6, boss: 'hrimgar', need: 300, line: 'No one who climbs it comes down in summer.' },
+  { place: 'ember', name: 'The Ember Halls', foes: ['emberman', 'draugr', 'troll'], kills: 7, boss: 'surtr', need: 430, line: 'The mountain has a heartbeat.' },
+];
+export const FOE = { raider: ['Wolf Raider', 9], draugr: ['Draugr', 9], troll: ['Fen Troll', 14], bogman: ['Bog Walker', 11], icedraugr: ['Ice Draugr', 12], emberman: ['Ember Guard', 14], keeper: ['The Stone Keeper', 24], mireking: ['Grum, the Mire King', 30], hrimgar: ['Hrimgar, the Winter King', 38], surtr: ['Surtr, Lord of Embers', 46] };
+export const BOSS_LINE = { keeper: ['A mountain that learned to hate.', 'The stone splits. The light runs back out to sea.'], mireking: ['He has eaten three kings and kept one crown.', 'The drums stop. For the first time in years, frogs.'], hrimgar: ['Sixty winters on the same throne.', 'He bows his head. Behind him, the snow begins to melt.'], surtr: ['He was old when the sun was young.', 'The halls go dark, then warm. Your name will be sung here.'] };
+export const TWISTS = [
+  ['Blood Moon', 'Every strike hits harder, and so do your rewards: +20% coins.', { coin: 1.2, dmg: 1.2 }], ['Arm Day at the Gates', 'Arm and shoulder reps give 50% more XP.', { group: ['arms', 'shoulders'] }], ['Earthshaker', 'Leg and glute reps give 50% more XP.', { group: ['legs', 'glutes'] }], ['War Drums', 'Hit 5 perfect strikes for an extra 40 coins.', { perfect: 5 }],
+  ['Iron Heart', 'Core and back reps give 50% more XP.', { group: ['core', 'back'] }], ['Golden Fog', 'Chests have better odds today.', { luck: 1 }], ['Berserk', 'The last 3 reps of every set give double XP.', { last: 1 }], ['Shield Wall', 'Chest and shoulder reps give 50% more XP.', { group: ['chest', 'shoulders'] }],
+];
+export const QUESTS = {
+  any: ['Finish any workout', 1, 40], twelve: ['Finish 8 sets in one day', 8, 60], walk: ['Walk for 10 minutes', 10, 50], perfect: ['Land 6 perfect strikes', 6, 40], legs: ['Do 2 sets for legs or hips', 2, 45], upper: ['Do 3 sets of push, pull or arms', 3, 45], core: ['Do 2 sets for core or carries', 2, 40], two: ['Do an exercise you haven’t done this week', 1, 45],
+};
 
-  // ---------- The saga ----------
-  // Every lifting mission and every fight alternates two rounds of four. Together they cover the whole body.
-  // A step is [what the character does, story line, exercise slot].
-  const MISSIONS = {
-    trail: { name: 'Scout the Coast', realm: 0, lift: 0, bg: 'trail', rounds: [[['scout', 'See what is out there', 'walk']]] },
-    copper: { name: 'Mine the Copper', realm: 0, lift: 1, bg: 'quarry', rounds: [
-      [['load', 'Load the cart', 'squat'], ['shove', 'Shove the stuck boulder', 'push'], ['brace', 'Brace the tunnel', 'core'], ['smith', 'Break the ore small', 'bi']],
-      [['mine', 'Break the rock', 'hinge'], ['hoist', 'Hoist the ore', 'pull'], ['haul', 'Haul it home', 'carry'], ['smith', 'Beat out the slag', 'tri']]] },
-    timber: { name: 'Fell the Timber', realm: 0, lift: 1, bg: 'forest', rounds: [
-      [['stump', 'Climb the stump', 'squat'], ['topple', 'Push the tree over', 'push'], ['brace', 'Prop up the trunk', 'core'], ['chop', 'Trim the branches', 'bi']],
-      [['chop', 'Swing the axe', 'hinge'], ['saw', 'Work the saw', 'pull'], ['logs', 'Carry the logs', 'carry'], ['chop', 'Split the kindling', 'tri']]] },
-    boat: { name: 'Row the Fen', realm: 1, lift: 1, bg: 'fen', rounds: [
-      [['load', 'Load the boat', 'squat'], ['shove', 'Push off the rocks', 'push'], ['creep', 'Stay under the reeds', 'core'], ['oars', 'Steer through the mist', 'bi']],
-      [['hoist', 'Raise the anchor stone', 'hinge'], ['oars', 'Pull the oars', 'pull'], ['logs', 'Carry the boat ashore', 'carry'], ['oars', 'Back-paddle, quietly', 'tri']]] },
-    wall: { name: 'Raise the Palisade', realm: 1, lift: 1, bg: 'fen', rounds: [
-      [['lowstone', 'Lift the footing stones', 'squat'], ['setstone', 'Set the high stones', 'push'], ['brace', 'Hold the gate steady', 'core'], ['smith', 'Forge the nails', 'bi']],
-      [['mine', 'Dig the ditch', 'hinge'], ['hoist', 'Hoist the big one', 'pull'], ['haul', 'Bring more stone', 'carry'], ['smith', 'Drive the stakes', 'tri']]] },
-    scree: { name: 'Climb the Scree', realm: 2, lift: 1, bg: 'ridge', rounds: [
-      [['tread', 'Test each step', 'squat'], ['shove', 'Clear the ice', 'push'], ['creep', 'Stay low in the wind', 'core'], ['mine', 'Cut a handhold', 'bi']],
-      [['mine', 'Cut a foothold', 'hinge'], ['hoist', 'Haul the rope up', 'pull'], ['logs', 'Carry the gear across', 'carry'], ['mine', 'Chip the ice away', 'tri']]] },
-    forge: { name: 'Feed the Great Forge', realm: 2, lift: 1, bg: 'ridge', rounds: [
-      [['load', 'Bring the coal', 'squat'], ['shove', 'Push the forge doors', 'push'], ['brace', 'Hold the chimney', 'core'], ['smith', 'Shape the steel', 'bi']],
-      [['chop', 'Split firewood', 'hinge'], ['hoist', 'Work the bellows', 'pull'], ['haul', 'Move the anvil stone', 'carry'], ['smith', 'Finish the edge', 'tri']]] },
-  };
-  const FIGHT = [
-    [['leap', 'Leap and strike', 'squat'], ['bash', 'Bash it with your shield', 'push'], ['guard', 'Hold the shield wall', 'core'], ['jab', 'Hook its guard down', 'bi']],
-    [['cleave', 'Swing with everything', 'hinge'], ['bow', 'Draw the bow', 'pull'], ['advance', 'Drive it back', 'carry'], ['hurl', 'Hurl the spear', 'tri']]];
+export const SIZES = { lb: { dumbbell: [5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50], kettlebell: [10, 15, 18, 20, 26, 30, 35, 44, 53] }, kg: { dumbbell: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24], kettlebell: [4, 6, 8, 10, 12, 16, 20, 24, 28] } };
+const zero = o => Object.fromEntries(Object.keys(o).map(k => [k, 0]));
 
-  const REALMS = [
-    { name: 'The Old Quarry', bg: 'quarry', intro: 'Your grandfather swore an oath to guard the ridge. He never came home. You row ashore with a hood, a club, and his unfinished work.' },
-    { name: 'The Drowned Fen', bg: 'fen', intro: 'Past the quarry, the land sinks. Church bells ring under the water, and something long is moving between the drowned trees.' },
-    { name: 'The Frozen Ridge', bg: 'ridge', intro: 'The fen freezes underfoot and the path turns up. At the top, a light has been burning since before you were born.' },
-  ];
-  // hp counts hits, and every finished set is one hit.
-  const FOES = {
-    varg: { name: 'Quarry Varg', realm: 0, hp: 4, line: 'A wolf the size of a cart, and just as stubborn.' },
-    draugr: { name: 'Restless Draugr', realm: 0, hp: 8, line: 'He was buried here. He did not agree to it.' },
-    boar: { name: 'Iron Boar', realm: 0, hp: 8, line: 'It has been eating the ore. It shows.' },
-    nokk: { name: 'The Nøkk', realm: 1, hp: 8, line: 'It sings from the water. Do not hum along.' },
-    troll: { name: 'Fen Troll', realm: 1, hp: 12, line: 'Slow to wake, and rude about it.' },
-    drowned: { name: 'Drowned Raider', realm: 1, hp: 8, line: 'Still rowing, a hundred years late for home.' },
-    icevarg: { name: 'Rime Varg', realm: 2, hp: 8, line: 'You hear the paws only after it has moved.' },
-    wight: { name: 'Frost Wight', realm: 2, hp: 8, line: 'It wears your grandfather’s colors.' },
-    ridgetroll: { name: 'Ridge Troll', realm: 2, hp: 12, line: 'It thinks the mountain belongs to it. The mountain has not objected.' },
-  };
-  const BOSSES = [
-    { id: 'keeper', name: 'The Quarry Keeper', hp: 8, need: 45, line: 'A giant of living stone. Weak arms break on it.',
-      win: 'The Keeper kneels, and its chest splits along the copper seam. Inside is a rune, and your grandfather’s mark. He passed this way.' },
-    { id: 'serpent', name: 'Mirefang', hp: 12, need: 115, line: 'The serpent of the fen. It has swallowed longships whole.',
-      win: 'Mirefang sinks, and the water goes with it. The drowned village stands dry in the moonlight. On one door, the same mark, and an arrow pointing up.' },
-    { id: 'jotun', name: 'Hrimgar, the Winter King', hp: 16, need: 215, line: 'He has sat on the ridge for sixty winters. He is not worried about you yet.',
-      win: 'The Winter King laughs, once, and becomes snow. Behind the throne an old man looks up from a small fire. “You took your time,” your grandfather says.' },
-  ];
-  const GEAR = [
-    { id: 'axe', name: 'Copper Axe', cost: 3, power: 6, next: 'Better than a club. Most things are.', done: 'It bites on the first swing. The quarry has gone quiet to listen.' },
-    { id: 'shield', name: 'Round Shield', cost: 4, power: 8, next: 'You will want something to stand behind.', done: 'Linden wood, iron rim, your colors. It already has a dent, and you are proud of it.' },
-    { id: 'cloak', name: 'Bearskin Cloak', cost: 4, power: 12, next: 'The fen is cold, and it gets into your bones.', done: 'Heavy as a sleeping dog, and nearly as warm.' },
-    { id: 'spear', name: 'Iron Spear', cost: 4, power: 14, next: 'For things you would rather not stand close to.', done: 'Straight, balanced, and longer than its teeth. Probably.' },
-    { id: 'helm', name: 'Winter Helm', cost: 4, power: 18, next: 'The ridge throws rocks.', done: 'The world narrows to what is in front of you. For once, that helps.' },
-    { id: 'hammer', name: 'Oath Hammer', cost: 5, power: 22, next: 'Your grandfather drew this, and never finished it.', done: 'You finish his work. When you lift it, the light on the ridge flickers.' },
-  ];
-  const gearAt = i => GEAR[i] || { id: 'rune', name: 'Runestone ' + (i - GEAR.length + 1), cost: 6, power: 15, next: 'Carve your deeds where people will find them.', done: 'Your saga gets one line longer.' };
+export const fresh = now => ({
+  v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
+  worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 0, legs: 7, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), coins: 0, perks: [], camp: zero(CAMP),
+  kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
+  realm: 0, slain: 0, wound: 0, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
+});
 
-  const RUNES = {
-    rest: { name: 'Rune of the Hearth', text: 'Resting pays more: 2 extra loads after a day off instead of 1.' },
-    hunter: { name: 'Rune of the Hunter', text: 'Your first hunt each day gives 4 extra Power.' },
-    spark: { name: 'Rune of the Spark', text: 'The two-minute version gives 3 extra Power. For hard days.' },
-    wind: { name: 'Rune of the Wind', text: 'Every walk gives 3 extra Power.' },
-  };
-  const RUNE_PAIRS = [['rest', 'hunter'], ['spark', 'wind']];
-  const RANKS = [[0, 'Farmhand'], [15, 'Shield-bearer'], [40, 'Raider'], [75, 'Huscarl'], [120, 'Champion'], [180, 'Jarl'], [260, 'Living legend']];
+// Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
+export function clean(raw, now) {
+  if (!raw || typeof raw !== 'object') return null; if (raw.v !== 3) return fromOld(raw, now);
+  const s = fresh(now), num = (x, lo, hi, d) => Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d, int = (x, lo, hi, d) => Math.round(num(x, lo, hi, d)), text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', list = (x, ok, n = 99) => Array.isArray(x) ? [...new Set(x.filter(ok))].slice(0, n) : [], has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+  s.made = !!raw.made; s.born = num(raw.born, 0, now, now); s.name = text(raw.name, 16); s.frame = raw.frame ? 1 : 0; s.grow = raw.grow !== false;
+  for (const [k, m] of Object.entries({ skin: 5, hair: 7, hairColor: 7, beard: 5, face: 3, paint: 4, paintC: 7 })) s.look[k] = int(raw.look?.[k], 0, m, s.look[k]);
+  s.items = [...new Set([...s.items, ...list(raw.items, k => has(ITEMS, k))])]; s.worn = {}; for (const k of Object.keys(SLOTS)) { const w = raw.worn?.[k]; if (has(ITEMS, w) && ITEMS[w].slot === k && s.items.includes(w)) s.worn[k] = w; } for (const k of Object.keys(s.dye)) s.dye[k] = int(raw.dye?.[k], 0, 7, s.dye[k]);
+  s.xp = num(raw.xp, 0, 1e7, 0); for (const k of Object.keys(s.mus)) s.mus[k] = num(raw.mus?.[k], 0, 1e6, 0); s.coins = int(raw.coins, 0, 1e7, 0); s.perks = list(raw.perks, k => has(PERKS, k)); for (const k of Object.keys(CAMP)) s.camp[k] = int(raw.camp?.[k], 0, CAMP[k][1].length, 0);
+  s.kinds = list(raw.kinds, k => k === 'dumbbell' || k === 'kettlebell'); s.unit = raw.unit === 'kg' ? 'kg' : 'lb'; for (const u of ['lb', 'kg']) for (const k of ['dumbbell', 'kettlebell']) s.weights[u][k] = list(raw.weights?.[u]?.[k], n => Number.isFinite(n) && n > 0 && n <= 200, 30).sort((a, b) => a - b);
+  s.pair = !!raw.pair; s.swings = !!raw.swings; for (const id of Object.keys(MOVES)) { if (has(raw.pick || {}, id)) s.pick[id] = int(raw.pick[id], 0, 60, 0); if (has(raw.reps || {}, id)) s.reps[id] = int(raw.reps[id], 3, 90, MOVES[id].n || MOVES[id].s); if (raw.easy?.[id]) s.easy[id] = true; const h = raw.hist?.[id]; if (h) s.hist[id] = { sets: int(h.sets, 0, 1e6, 0), best: num(h.best, 0, 200, 0), unit: h.unit === 'kg' ? 'kg' : 'lb', day: int(h.day, 0, 1e6, 0) }; }
+  s.ban = list(raw.ban, k => has(MOVES, k)); s.realm = int(raw.realm, 0, 9999, 0); s.slain = int(raw.slain, 0, 9999, 0); s.wound = num(raw.wound, 0, 999, 0); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
+  s.days = (Array.isArray(raw.days) ? raw.days : []).filter(d => Number.isInteger(d?.d)).slice(-400).map(d => ({ d: d.d, sets: Object.fromEntries(Object.keys(PATS).map(k => [k, int(d.sets?.[k], 0, 99, 0)])), min: num(d.min, 0, 999, 0), walk: num(d.walk, 0, 999, 0), xp: num(d.xp, 0, 1e6, 0), feel: ['Fun', 'Fine', 'A chore'].includes(d.feel) ? d.feel : '', opens: int(d.opens, 0, 999, 0), hurt: int(d.hurt, 0, 99, 0) }));
+  for (const k of Object.keys(GROUPS)) if (Number.isFinite(raw.trained?.[k])) s.trained[k] = raw.trained[k];
+  const q = raw.quests; if (q && Number.isInteger(q.day)) { s.quests = { day: q.day, ids: list(q.ids, k => has(QUESTS, k), 3), at: {}, paid: list(q.paid, k => has(QUESTS, k)) }; for (const k of s.quests.ids) s.quests.at[k] = num(q.at?.[k], 0, 999, 0); }
+  s.week = { id: int(raw.week?.id, -1, 1e6, -1), paid: !!raw.week?.paid }; s.bought = list(raw.bought, x => typeof x === 'string' && x.length < 40, 20); s.notes = text(raw.notes, 8000); for (const k of ['sound', 'music', 'voice', 'buzz']) s.set[k] = raw.set?.[k] !== false; s.set.pace = num(raw.set?.pace, .7, 1.4, 1); s.set.rest = int(raw.set?.rest, 15, 90, 35);
+  if (Number.isFinite(raw.walk?.from) && raw.walk.from <= now) s.walk = { from: raw.walk.from, goal: int(raw.walk.goal, 5, 90, 20), dist: num(raw.walk.dist, 0, 1e5, 0) }; if (Number.isInteger(raw.hurt?.day)) s.hurt = { day: raw.hurt.day, ids: list(raw.hurt.ids, k => has(MOVES, k)) }; s.seen = Number.isInteger(raw.seen) ? raw.seen : null; s.owed = int(raw.owed, 0, 3, 0);
+  return s;
+}
+// Version one's progress becomes a head start.
+function fromOld(o, now) {
+  if (o.v !== 1) return null; const s = fresh(now), base = clean({ v: 3, kinds: o.gear, weights: o.weights, unit: o.unit, pair: o.pair, swings: o.swings, pick: o.pick, ban: o.ban, notes: o.notes, hist: o.hist, look: { skin: 1, hair: 4, hairColor: 2, beard: o.look?.beard === false ? 0 : 2 } }, now); Object.assign(s, base);
+  const p = o.pow || {}, m = Math.min(400, +p.might || 0), l = Math.min(400, +p.legs || 0), g = Math.min(400, +p.grit || 0); s.mus = { chest: m * 2, back: m * 2, shoulders: m * 2, arms: m * 2, core: g * 4, legs: l * 3, glutes: l * 3, stamina: l }; for (const k in s.mus) if (!Number.isFinite(s.mus[k])) s.mus[k] = 0; s.xp = Object.values(s.mus).reduce((a, b) => a + b, 0); s.coins = Math.min(600, (Number.isFinite(o.total) ? o.total : 0) * 20); return s;
+}
 
-  const TWISTS = {
-    lift: ['Slow motion: take three counts to lower.', 'One song per round. Move to it.', 'War drum: count out loud.', 'Silent raid: make no noise at all.', 'Do it in a different room, or outside.', 'Hold the hardest point for one count.'],
-    walk: ['Take a turn you have never taken.', 'Find three things made of stone.', 'Speed up between two landmarks, then ease off.', 'No headphones. What can you hear?', 'Walk your usual route backwards.'],
-  };
-  const SAGA = [
-    'A mark cut into the rock: four short lines and a circle. You know it from your grandfather’s knife.',
-    'Boot prints in dried mud. They only go one way.',
-    'A copper button, stamped with a mountain.',
-    'A tally carved on a post. It stops at 59.',
-    'A tin cup, set carefully upside down, the way he always did.',
-    'A raven has started following you. It seems disappointed by your lunch.',
-    'The mark again, but this time the circle has eyes.',
-    'A child’s drawing of the quarry. There is an extra hill in it.',
-    'A bell under the water rings four times. You count again. Five.',
-    'A longship, upright in the mud, with its oars still out.',
-    'The raven brings you a fish. You are not sure what you now owe it.',
-    'A door standing alone in the reeds. It is locked.',
-    'Shed snakeskin, wide enough to walk through.',
-    'A rope, frayed from the far end.',
-    'A note in a bottle: “It only wants to know we’re strong enough.”',
-    'Frost on a stone, in a place with no frost.',
-    'A row of cairns. The last one is unfinished, and the stones are fresh.',
-    'The raven will not fly past this point. It waits for you to go first.',
-    'A second mountain button. This one is ice, and it isn’t melting.',
-    'Someone has swept the snow from the steps.',
-    'You can smell woodsmoke. There is no wood up here.',
-    'A bench carved for two, facing the sea.',
-    'The light on the ridge goes out. Then on. Then out. Four short, one long.',
-    'Your own name, carved in the rock. The cut is old.',
-  ];
+// ---------- Reading the state ----------
+export const level = s => heroLevel(s.xp).l;
+export const gearPower = s => Object.values(s.worn).reduce((n, k) => n + itemPower(ITEMS[k].r), 0);
+export const power = s => Math.round(level(s) * 8 + Object.keys(GROUPS).reduce((n, k) => n + (muscle(s.mus[k]).l - 1) * 2, 0) + (muscle(s.mus.stamina).l - 1) * 2 + gearPower(s));
+export const points = s => level(s) - 1 - s.perks.length;
+export const perk = (s, k) => s.perks.includes(k);
+export const sizes = s => Object.fromEntries(Object.keys(GROUPS).map(k => [k, s.grow ? size(s.mus[k]) : .3]));
+export const wear = (s, dyes) => { const w = { boots: 0 }; for (const [slot, id] of Object.entries(s.worn)) { Object.assign(w, ITEMS[id].w); const c = DYEABLE[slot]; if (c && !ITEMS[id].w[c]) w[c] = dyes[s.dye[slot]]; } return w; };
+export const today = (s, d) => { let e = s.days.at(-1); if (!e || e.d !== d) s.days.push(e = { d, sets: zero(PATS), min: 0, walk: 0, xp: 0, feel: '', opens: 0, hurt: 0 }); return e; };
+export const setsToday = (s, d) => { const e = s.days.at(-1); return e?.d === d ? Object.values(e.sets).reduce((a, b) => a + b, 0) : 0; };
+export const full = (s, d) => setsToday(s, d) >= FULL;
+export const active = e => e.walk >= 5 || Object.values(e.sets).some(Boolean);
+export const weekOf = d => Math.floor((d + 3) / 7);
+export const weekDays = (s, d) => s.days.filter(e => weekOf(e.d) === weekOf(d) && active(e)).length;
+export const weekSets = (s, d) => { const o = zero(PATS); for (const e of s.days) if (e.d > d - 7) for (const k in o) o[k] += e.sets[k]; return o; };
+export const rested = (s, g, t) => s.trained[g] != null && t - s.trained[g] > 40 * 36e5;
+export const realm = s => { const i = Math.min(3, s.realm), r = s.realm < 4 ? REALMS[i] : REALMS[s.realm % 4], again = Math.floor(s.realm / 4); return { ...r, again, name: r.name + (again ? ' ' + 'I'.repeat(Math.min(3, again + 1)) : ''), need: again ? 430 + 120 * (s.realm - 3) : r.need, kills: r.kills }; };
+export const foeAt = (s, n = 0) => { const r = realm(s), id = r.foes[(s.slain + n + s.spin) % r.foes.length]; return { id, name: (r.again ? 'Elder ' : '') + FOE[id][0], hp: FOE[id][1] + r.again * 3 }; };
+export const bossOf = s => { const r = realm(s); return { id: r.boss, name: FOE[r.boss][0] + (r.again ? ', risen' : ''), hp: FOE[r.boss][1] + r.again * 8, need: r.need, line: BOSS_LINE[r.boss][0], win: BOSS_LINE[r.boss][1] }; };
+export const bossOpen = s => s.slain >= realm(s).kills && power(s) >= realm(s).need;
+export const twist = (s, d) => { const t = TWISTS[(Math.floor(rng(d)() * TWISTS.length) + s.spin) % TWISTS.length]; return { name: t[0], text: t[1], ...t[2] }; };
 
-  // ---------- Save ----------
-  const zero = o => Object.fromEntries(Object.keys(o).map(k => [k, 0]));
-  const fresh = (now, resets = 0) => ({
-    v: 1, era: 2, created: now, updated: now, resets, ready: false,
-    gear: [], swings: false, pair: false, unit: 'lb', weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } },
-    pick: {}, reps: {}, easy: {}, ban: [], learn: [], hist: {}, turn: 0, look: { beard: true, color: 0 },
-    total: 0, pow: zero(ATTRS), beat: 0, wound: 0, hunt: 0, kills: zero(FOES), runes: [],
-    today: { day: -1, loads: 0 }, last: null, lastLift: null, huntDay: -1, warmDay: -1,
-    finds: 0, spin: 0, tw: 0, skip: { day: -1, ids: [] }, log: [], notes: '', play: null,
-  });
+// ---------- Weights ----------
+export const allSizes = s => s.kinds.flatMap(k => s.weights[s.unit][k].map(w => ({ k, w }))).sort((a, b) => a.w - b.w || (a.k > b.k ? 1 : -1));
+export function load(s, id) {   // the suggested weight, and what happens without one
+  const m = MOVES[id]; if (!m.tier) return { m, name: m.name, kind: null }; let a = allSizes(s).filter(x => !m.only || x.k === m.only); if (m.hold === 'pair' && a.some(x => x.k === 'dumbbell')) a = a.filter(x => x.k === 'dumbbell');
+  if (!a.length || s.easy[id] === 'none') return { m, name: m.bare || m.name, kind: m.bag ? 'bag' : null };
+  const cap = (s.unit === 'kg' ? [4, 8, 12] : [8, 15, 25])[m.tier - 1]; let i = s.pick[id]; if (i == null) { i = 0; a.forEach((x, n) => { if (x.w <= cap) i = n; }); } i = Math.min(i, a.length - 1);
+  return { m, name: m.name, kind: a[i].k, w: a[i].w, i, last: a.length - 1, two: m.hold === 'pair' && s.pair && a[i].k === 'dumbbell' };
+}
+export const weightText = (s, l) => l.w ? `${l.two ? '2 × ' : ''}${l.w} ${s.unit}` : l.kind === 'bag' ? 'Loaded backpack' : 'Bodyweight';
+export const target = (s, id) => { const m = MOVES[id], n = s.reps[id] ?? (m.n || m.s); return s.easy[id] ? Math.max(3, Math.round(n * .6)) : n; };
+export function rate(s, id, v) {   // -1 too hard, 0 right, 1 too easy: add reps first, then weight
+  const m = MOVES[id], b = m.n || m.s, l = load(s, id), up = m.s ? 5 : 2, now = s.reps[id] ?? b;
+  if (v > 0) { if (s.easy[id]) { delete s.easy[id]; return 'Next time: the full version.'; } if (now + up <= b + up * 2 || !l.w || l.i >= l.last) { s.reps[id] = Math.min(m.s ? 90 : 30, now + up); return `Next time: ${s.reps[id]}${m.s ? ' seconds' : ' reps'}.`; } s.pick[id] = l.i + 1; s.reps[id] = b; const n = load(s, id); return `Stronger. Next time: ${weightText(s, n)}.`; }
+  if (v < 0) { if (now > b) s.reps[id] = b; else if (l.w && l.i > 0) s.pick[id] = l.i - 1; else s.easy[id] = true; return 'Next time will be lighter.'; } return 'Good. Same again next time.';
+}
+export const bump = (s, id, d) => { const l = load(s, id); if (l.w) s.pick[id] = Math.max(0, Math.min(l.last, l.i + d)); };
 
-  const okSize = w => Number.isFinite(w) && w >= 1 && w <= 200;
-  const int = (v, lo, hi, d) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
-  const known = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-  const list = (a, o) => [...new Set((Array.isArray(a) ? a : []).filter(k => known(o, k)))];
-  const counts = (o, raw) => Object.fromEntries(Object.keys(o).map(k => [k, int(raw?.[k], 0, 1e6, 0)]));
-  const isPlay = m => m === 'hunt' || m === 'boss' || known(MISSIONS, m);
+// ---------- Building a workout ----------
+export const allowed = (s, id, d) => { const m = MOVES[id]; return !s.ban.includes(id) && !(s.hurt.day === d && s.hurt.ids.some(h => h === id || MOVES[h].pat === m.pat)) && !(m.only && !(s.kinds.includes(m.only) && s.weights[s.unit][m.only].length && s.swings)); };
+const secs = (s, id) => { const m = MOVES[id], n = target(s, id) * (m.side ? 2 : 1); return m.s ? n : n * m.dur / s.set.pace; };
+export function choose(s, pat, d, used = [], r = Math.random) {   // prefer something not done lately
+  const a = Object.keys(MOVES).filter(id => MOVES[id].pat === pat && allowed(s, id, d) && !used.includes(id)); if (!a.length) return null;
+  const age = id => s.hist[id] ? Math.min(12, d - s.hist[id].day) : 7; return a.map(id => [age(id) + r() * 5 - (s.hist[id] ? 0 : level(s) < 3 && ['halo', 'crawl', 'pullover', 'waiter', 'side', 'stagger', 'pushpress', 'revcurl'].includes(id) ? 6 : 0), id]).sort((x, y) => y[0] - x[0])[0][1];
+}
+export function plan(s, min, d, r = Math.random) {
+  const wk = weekSets(s, d), order = Object.keys(PATS).map(k => [wk[k] * (k === 'arms' || k === 'carry' ? 1.35 : 1) + (k === 'arms' ? 1.5 : k === 'carry' ? 1.2 : 0) + r() * .9, k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), k = min <= 5 ? 4 : min <= 15 ? 5 : 7, ids = []; for (const p of order) { if (ids.length >= k) break; const id = choose(s, p, d, ids, r); if (id) ids.push(id); }
+  // never train the same area back to back
+  for (let i = 1; i < ids.length; i++) { const up = x => ['push', 'pull', 'arms'].includes(MOVES[x].pat); if (up(ids[i]) && up(ids[i - 1])) { const j = ids.findIndex((x, n) => n > i && !up(x)); if (j > 0) [ids[i], ids[j]] = [ids[j], ids[i]]; } }
+  const warm = min <= 5 ? 24 : 45; let t = warm; const out = []; if (!ids.length) return { warm, sets: [], min };
+  for (let i = 0; i < 40; i++) { const id = ids[i % ids.length], c = secs(s, id) + 8 + s.set.rest; if (out.length >= 3 && t + c * .6 > min * 60) break; t += c; out.push(id); } return { warm, sets: out, min, secs: t };
+}
 
-  // Saved data comes from outside the page, so only known fields and shapes get through.
-  function clean(raw, now) {
-    if (!raw || raw.v !== 1) return null;
-    const s = fresh(now), big = 1e15, dayOr = v => v == null ? null : int(v, 0, 1e6, null);
-    Object.assign(s, {
-      created: int(raw.created, 0, big, now), updated: int(raw.updated, 0, big, 0), resets: int(raw.resets, 0, 1e6, 0),
-      ready: !!raw.ready, swings: !!raw.swings, pair: !!raw.pair, unit: raw.unit === 'kg' ? 'kg' : 'lb',
-      gear: KINDS.filter(g => raw.gear?.includes?.(g)), ban: list(raw.ban, MOVES), learn: list(raw.learn, MOVES), runes: list(raw.runes, RUNES),
-      look: { beard: raw.look?.beard !== false, color: int(raw.look?.color, 0, 3, 0) },
-      total: int(raw.total, 0, 1e6, 0), turn: int(raw.turn, 0, 1e6, 0), beat: int(raw.beat, 0, 1e4, 0), wound: int(raw.wound, 0, 99, 0), hunt: int(raw.hunt, 0, 99, 0),
-      kills: counts(FOES, raw.kills), pow: counts(ATTRS, raw.pow), last: dayOr(raw.last), lastLift: dayOr(raw.lastLift),
-      today: { day: int(raw.today?.day, -1, 1e6, -1), loads: int(raw.today?.loads, 0, CAP, 0) },
-      huntDay: int(raw.huntDay, -1, 1e6, -1), warmDay: int(raw.warmDay, -1, 1e6, -1),
-      finds: int(raw.finds, 0, SAGA.length, 0), spin: int(raw.spin, 0, 1e6, 0), tw: int(raw.tw, 0, 1e6, 0),
-      skip: { day: int(raw.skip?.day, -1, 1e6, -1), ids: list(raw.skip?.ids, MOVES) },
-      notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 6000) : '',
-    });
-    for (const k of Object.keys(MOVES)) {
-      if (raw.easy?.[k]) s.easy[k] = true;
-      if (/^(dumbbell|kettlebell):[\d.]+:(lb|kg)$/.test(raw.pick?.[k])) s.pick[k] = raw.pick[k];
-      if (raw.reps?.[k]) s.reps[k] = int(raw.reps[k], 0, 2, 0);
-      if (raw.hist?.[k]) s.hist[k] = { sets: int(raw.hist[k].sets, 0, 1e6, 0), best: okSize(raw.hist[k].best) ? raw.hist[k].best : 0, unit: raw.hist[k].unit === 'kg' ? 'kg' : 'lb' };
-    }
-    for (const u of ['lb', 'kg']) for (const k of KINDS) {
-      const w = raw.weights?.[u]?.[k];
-      if (Array.isArray(w)) s.weights[u][k] = [...new Set(w.filter(okSize))].sort((a, b) => a - b).slice(0, 30);
-    }
-    s.log = (Array.isArray(raw.log) ? raw.log : []).slice(-200).map(e => ({
-      day: int(e?.day, 0, 1e6, 0), loads: int(e?.loads, 0, CAP, 0), rested: !!e?.rested, opens: int(e?.opens, 0, 1e4, 0),
-      bored: int(e?.bored, 0, 1e4, 0), hurt: int(e?.hurt, 0, 1e4, 0), feel: ['Fun', 'Fine', 'A chore'].includes(e?.feel) ? e.feel : '',
-      pats: counts(PATS, e?.pats), did: (Array.isArray(e?.did) ? e.did : []).filter(m => m === 'own' || isPlay(m)),
-    }));
-    if (raw.era !== 2) {
-      // A save from before the saga: keep its loads, and turn the sets already done into Power.
-      for (const e of s.log) for (const k in PATS) s.pow[ATTR[k]] += e.pats[k];
-      if (raw.won) s.beat = 1;
-      return s;
-    }
-    const p = raw.play;
-    if (p && isPlay(p.m)) s.play = {
-      m: p.m, mini: !!p.mini, r: int(p.r, 0, 1e4, 0), seed: int(p.seed, 0, 1e6, 0), i: int(p.i, 0, p.mini ? 0 : roundsOf(p.m)[0].length - 1, 0),
-      at: int(p.at, 0, roundsOf(p.m)[0].length - 1, 0), sw: int(p.sw, 0, 99, 0), did: list(p.did, MOVES), gain: int(p.gain, 0, 999, 0),
-      slain: list(p.slain, FOES), end: Number.isFinite(p.end) ? p.end : null, banked: int(p.banked, 0, 99, 0) };
-    return s;
-  }
+// ---------- Earning ----------
+export function repGain(s, id, i, n, o) {   // xp from one rep (or one tick of a hold). o: { now, twist, min, done }
+  const m = MOVES[id], out = {}, unit = m.s ? .34 : m.side ? .62 : 1, late = n - i <= 3 && !m.s; let k = 1; if (late && (perk(s, 'last') || o.twist?.last)) k *= 2; if (perk(s, 'titan')) k *= 1.15; if (o.min <= 5 && perk(s, 'small')) k *= 1.5; if (o.done >= 8 && perk(s, 'wind')) k *= 1.3; if (o.tired) k *= .25;
+  for (const [g, v] of Object.entries(m.gain)) out[g] = v * unit * k * (rested(s, g, o.now) ? perk(s, 'rest') ? 1.5 : 1.25 : 1) * (o.twist?.group?.includes(g) ? 1.5 : 1); return out;
+}
+export function gain(s, o) {   // adds xp, says what levelled up
+  const ups = [], l0 = level(s); let sum = 0; for (const [g, v] of Object.entries(o)) { const a = muscle(s.mus[g]).l; s.mus[g] += v; sum += v; const b = muscle(s.mus[g]).l; if (b > a) ups.push([g, b]); } s.xp += sum; return { ups, sum, hero: level(s) > l0 ? level(s) : 0 };
+}
+export function logSet(s, id, d, now) { const m = MOVES[id], e = today(s, d), l = load(s, id), h = s.hist[id] || { sets: 0, best: 0, unit: s.unit, day: 0 }, novel = d - h.day > 6; e.sets[m.pat]++; h.sets++; if (l.w && l.w > h.best) { h.best = l.w; h.unit = s.unit; } h.day = d; s.hist[id] = h; if (novel) quest(s, 'two', 1, d); quest(s, 'twelve', 1, d); if (['squat', 'hinge'].includes(m.pat)) quest(s, 'legs', 1, d); if (['push', 'pull', 'arms'].includes(m.pat)) quest(s, 'upper', 1, d); if (['core', 'carry'].includes(m.pat)) quest(s, 'core', 1, d); return m.pat; }
+export const markTrained = (s, pats, now) => { for (const p of pats) for (const g of PAT_GROUPS[p]) s.trained[g] = now; };
 
-  // Which of two saves of the same game should win.
-  function newer(a, b) {
-    if (!a || !b) return a || b;
-    if (a.resets !== b.resets) return a.resets > b.resets ? a : b;
-    if (a.created !== b.created) return a.created < b.created ? a : b;
-    return a.updated >= b.updated ? a : b;
-  }
+export function quests(s, d) { if (s.quests.day !== d) { const r = rng(d * 7 + 3), pool = ['twelve', 'perfect', 'legs', 'upper', 'core', 'two'], ids = [r() < .5 ? 'any' : pool.splice(0, 1)[0], 'walk']; ids.push(pool[Math.floor(r() * pool.length)]); s.quests = { day: d, ids: [...new Set(ids)], at: {}, paid: [] }; } return s.quests.ids.map(id => ({ id, text: QUESTS[id][0], of: QUESTS[id][1], pay: QUESTS[id][2], at: Math.min(QUESTS[id][1], s.quests.at[id] || 0), paid: s.quests.paid.includes(id) })); }
+export function quest(s, id, n, d) { quests(s, d); if (s.quests.ids.includes(id)) s.quests.at[id] = (s.quests.at[id] || 0) + n; }
+export function claim(s, d) { const got = quests(s, d).filter(q => !q.paid && q.at >= q.of); for (const q of got) { s.quests.paid.push(q.id); s.coins += q.pay; } return got; }
 
-  const dayOf = ms => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
-  function entry(s, day) {
-    let e = s.log[s.log.length - 1];
-    if (!e || e.day !== day) s.log.push(e = { day, loads: 0, rested: false, opens: 0, bored: 0, hurt: 0, feel: '', did: [], pats: zero(PATS) });
-    if (s.log.length > 200) s.log.shift();
-    return e;
-  }
+// Three cards, keep one. Unowned things come first, and luck builds until something great shows up.
+export function chest(s, o = {}, r = Math.random) {
+  const n = perk(s, 'four') ? 4 : 3, bonus = (perk(s, 'eye') ? 1 : 0) + (o.luck || 0) + s.luck * .12 + (o.boss ? 3 : 0), odds = [62, 28 + bonus * 5, 8 + bonus * 4, 1.6 + bonus * 2]; if (o.boss) odds[0] = 0; const out = [];
+  for (let i = 0; i < n; i++) { let x = r() * odds.reduce((a, b) => a + b), q = 0; while ((x -= odds[q]) > 0 && q < 3) q++; const pool = k => Object.keys(ITEMS).filter(id => ITEMS[id].r === k && !s.items.includes(id) && !out.some(c => c.item === id)); let p = pool(q); if (!p.length) p = pool(q - 1).concat(pool(q + 1)); out.push(p.length && !(i === n - 1 && !o.boss && r() < .45) ? { item: p[Math.floor(r() * p.length)] } : { coins: Math.round((40 + r() * 40) * (1 + q * .6)) }); }
+  s.luck = out.some(c => c.item && ITEMS[c.item].r >= 2) ? 0 : s.luck + 1; return out;
+}
+export const take = (s, c) => { if (c.item) { if (!s.items.includes(c.item)) s.items.push(c.item); } else s.coins += c.coins; };
+export function shop(s, d) { const r = rng(d * 31 + 7), ids = Object.keys(ITEMS).filter(k => ITEMS[k].r > 0 || !['club', 'tank', 'trews', 'shoes'].includes(k)), out = []; while (out.length < 4 && ids.length) out.push(ids.splice(Math.floor(r() * ids.length), 1)[0]); return out.map(id => ({ id, cost: Math.round(RARITY[ITEMS[id].r][2] * (perk(s, 'haggle') ? .75 : 1)) })); }
 
-  // ---------- Progress ----------
-  function craft(total) {
-    let i = 0, left = total;
-    while (left >= gearAt(i).cost) left -= gearAt(i++).cost;
-    return { i, have: left, ...gearAt(i) };
-  }
-  const owned = s => Array.from({ length: craft(s.total).i }, (_, i) => gearAt(i));
-  const has = (s, id) => owned(s).some(g => g.id === id);
-  const power = s => Object.values(s.pow).reduce((a, b) => a + b, 0) + owned(s).reduce((n, g) => n + g.power, 0);
-  const rank = p => RANKS.filter(r => p >= r[0]).pop()[1];
-  const realm = s => Math.min(s.beat, REALMS.length - 1);
-  // After the third boss they come back stronger, so there is always a next fight.
-  function boss(s) {
-    const b = BOSSES[s.beat % 3], again = Math.floor(s.beat / 3);
-    return again ? { ...b, name: b.name + ', risen', hp: 16, need: BOSSES[2].need + 55 * (s.beat - 2), line: 'You have met before. It has been training too.', win: 'It falls again, a little more politely this time.' } : b;
-  }
-  const bossReady = s => power(s) >= boss(s).need;
-  function foe(s) {
-    const ids = Object.keys(FOES).filter(k => s.beat >= 3 || FOES[k].realm === realm(s)), n = Object.values(s.kills).reduce((a, b) => a + b, 0);
-    const id = ids[n % ids.length], elder = s.beat >= 3;
-    return { id, ...FOES[id], name: (elder ? 'Elder ' : '') + FOES[id].name.replace(elder ? 'The ' : /^$/, ''), hp: FOES[id].hp + (elder ? 4 : 0) };
-  }
-  const runeDue = s => s.runes.length < Math.min(s.beat, RUNE_PAIRS.length) ? RUNE_PAIRS[s.runes.length] : null;
-
-  const leftToday = (s, day) => CAP - (s.today.day === day ? s.today.loads : 0);
-  const isRested = (s, day) => leftToday(s, day) === CAP && s.last != null && day - s.last >= 2;
-  const liftedYesterday = (s, day) => s.lastLift != null && day - s.lastLift === 1;
-
-  const roundsOf = m => MISSIONS[m]?.rounds || FIGHT;
-  const isLift = m => MISSIONS[m]?.lift ?? 1;
-  const jobs = s => Object.keys(MISSIONS).filter(m => MISSIONS[m].lift && MISSIONS[m].realm <= realm(s)).reverse();
-  function choices(s, day) {
-    const j = jobs(s), job = j[Math.floor(s.spin / 2) % j.length];
-    if (liftedYesterday(s, day) && s.spin % 2 === 0) return ['trail', 'hunt'];
-    return s.spin % 4 === 3 ? ['trail', job] : ['hunt', job];
-  }
-  function twist(s, m) {
-    if (!s.tw) return '';
-    const l = isLift(m) ? TWISTS.lift : TWISTS.walk;
-    return l[(s.tw - 1) % l.length];
-  }
-  function bored(s, day) { s.spin++; s.tw++; entry(s, day).bored++; }
-
-  // ---------- Weights ----------
-  const hasBell = s => s.gear.length > 0;
-  const sizes = (s, only) => KINDS.filter(k => s.gear.includes(k) && (!only || only === k))
-    .flatMap(k => s.weights[s.unit][k].map(w => ({ k, w, key: `${k}:${w}:${s.unit}` }))).sort((a, b) => a.w - b.w);
-  // The remembered size for a move, or a cautious first guess from what is in the house.
-  function weight(s, id) {
-    const m = MOVES[id], two = o => !!m.two && s.pair && o.k === 'dumbbell', load = o => o.w * (two(o) ? 2 : 1);
-    const all = sizes(s, m.only).sort((a, b) => load(a) - load(b)); // by total load, so a pair of 20s outranks one 26
-    if (!all.length) return null;
-    let i = all.findIndex(o => o.key === s.pick[id]);
-    if (i < 0) i = Math.floor((all.length - 1) * [0, 0, .3, .5][m.tier]);
-    return { ...all[i], i, last: all.length - 1, list: all, two: two(all[i]) };
-  }
-  function nudge(s, id, by) {
-    const w = weight(s, id), o = w?.list[w.i + by];
-    if (o) { s.pick[id] = o.key; s.reps[id] = 0; }
-  }
-  // One tap after a round. Too light: next size up, or more reps at the top size. Too heavy: the reverse.
-  function rate(s, ids, by) {
-    for (const id of new Set(ids)) {
-      const w = weight(s, id), m = MOVES[id], reps = s.reps[id] || 0;
-      if (!m.bell || (s.easy[id] && m.easy?.free)) continue;
-      if (by > 0) { if (w && w.i < w.last) nudge(s, id, 1); else if (m.n) s.reps[id] = Math.min(2, reps + 1); }
-      else if (by < 0) { if (reps > 0) s.reps[id] = reps - 1; else if (w && w.i > 0) nudge(s, id, -1); else if (m.easy) s.easy[id] = true; }
-    }
-  }
-
-  // ---------- Balance ----------
-  function week(s, day, until = day) {
-    const out = zero(PATS);
-    for (const e of s.log) if (e.day > day - 7 && e.day <= until) for (const k in out) out[k] += e.pats?.[k] || 0;
-    return out;
-  }
-  const slotPat = slot => MOVES[SLOTS[slot]?.[0][1]]?.pat;
-  // Start with whichever round has had less attention this week, so even one-round days even out.
-  function firstRound(s, m, day) {
-    const w = week(s, day), sum = roundsOf(m).map(r => r.reduce((n, x) => n + (w[slotPat(x[2])] || 0), 0));
-    return sum.length > 1 && sum[1] < sum[0] ? 1 : 0;
-  }
-  // The gods favor whatever the last week is missing. Settled in the morning, so it holds all day.
-  function blessing(s, day) {
-    const w = week(s, day, day - 1), ks = Object.keys(PATS), n = ks.length;
-    return ks.map((_, i) => ks[(i + day) % n]).reduce((b, k) => w[k] < w[b] ? k : b);
-  }
-  const preview = (s, m, day) => roundsOf(m)[firstRound(s, m, day)].map(x => PATS[slotPat(x[2])]).filter(Boolean);
-
-  // ---------- The current step ----------
-  function begin(s, m, mini, day) {
-    const r = firstRound(s, m, day), w = week(s, day), round = roundsOf(m)[r];
-    const at = round.reduce((b, x, i) => (w[slotPat(x[2])] || 0) < (w[slotPat(round[b][2])] || 0) ? i : b, 0);
-    s.play = { m, mini, r, i: 0, at: mini ? at : 0, seed: s.turn, sw: 0, did: [], gain: 0, slain: [], end: null, banked: 0 };
-  }
-  const round = p => { const all = roundsOf(p.m); return all[p.r % all.length]; };
-  const steps = p => p.mini ? 1 : round(p).length;
-  const stepDef = p => round(p)[p.mini ? p.at : p.i];
-
-  const isOpen = (s, id) => {
-    if (id === 'swing') return s.swings && s.gear.includes('kettlebell');
-    const at = Object.values(SLOTS).flat().find(x => x[1] === id);
-    return !at || at[0] <= realm(s) || s.learn.includes(id);
-  };
-  function pool(s, slot) {
-    if (!SLOTS[slot]) return [slot];
-    const all = SLOTS[slot].map(x => x[1]).filter(id => isOpen(s, id)), ok = all.filter(id => !s.ban.includes(id));
-    return ok.length ? ok : all;
-  }
-  function pickId(s) {
-    const p = s.play, def = stepDef(p), ids = pool(s, def[2]), names = Object.keys(MISSIONS);
-    return ids[(p.seed + Math.floor(p.r / 2) + Math.max(0, names.indexOf(p.m)) + p.sw) % ids.length];
-  }
-  function move(s, id) {
-    const m = MOVES[id], out = { id, ...m };
-    if (m.bell && !hasBell(s) && m.bare) Object.assign(out, m.bare);
-    if (s.easy[id] && m.easy) Object.assign(out, m.easy);
-    else if (out.n) out.n += 2 * (s.reps[id] || 0);
-    out.canEase = !!m.easy;
-    out.weight = m.bell && hasBell(s) && !out.free ? weight(s, id) : null;
-    out.loaded = !!m.bell && !out.free;
-    return out;
-  }
-  // If something hurt today, everything with that movement pattern becomes gentle marching.
-  function step(s, day) {
-    const def = stepDef(s.play), id = pickId(s), pat = MOVES[id].pat, mini = s.play.mini;
-    const hurt = s.skip.day === day && s.skip.ids.some(h => h === id || (pat && MOVES[h].pat === pat));
-    const m = hurt ? { ...MOVES.march, id: 'march', canEase: false, weight: null } : move(s, id);
-    if (mini && m.id === 'walk') m.secs = 120;
-    else if (mini && m.id === 'march') m.secs = 60;
-    else if (mini) { m.twice = true; m.how = 'Two easy sets, with a breather between. ' + m.how; }
-    return { act: def[0], story: def[1], options: hurt ? 1 : pool(s, def[2]).length, ...m };
-  }
-
-  // Finishing a set: Power, the balance log, and a hit on whatever you are fighting.
-  function doSet(s, day) {
-    const p = s.play, x = step(s, day), n = x.twice ? 2 : 1, out = { gain: 0, hit: 0, slain: null, won: null };
-    if (x.pat) {
-      entry(s, day).pats[x.pat] += n;
-      out.gain = n * (x.pat === blessing(s, day) ? 2 : 1);
-      s.pow[ATTR[x.pat]] += out.gain;
-      const w = x.weight, h = s.hist[x.id] ||= { sets: 0, best: 0, unit: s.unit };
-      h.sets += n;
-      if (w && h.unit === s.unit && w.w > h.best) h.best = w.w; else if (w && h.unit !== s.unit) { h.unit = s.unit; h.best = w.w; }
-    } else if (x.id === 'walk') {
-      out.gain = p.mini ? 2 : 4; s.pow.legs += out.gain - 1; s.pow.grit += 1;
-    } else { out.gain = 1; s.pow.grit += 1; }
-    const extra = k => { s.pow.fame += k; out.gain += k; };
-    if (p.mini && s.runes.includes('spark')) extra(3);
-    if (x.id === 'walk' && s.runes.includes('wind')) extra(3);
-    if (p.m === 'hunt') {
-      if (s.runes.includes('hunter') && s.huntDay !== day) extra(4);
-      s.huntDay = day;
-      const f = foe(s); s.hunt += n; out.hit = n;
-      if (s.hunt >= f.hp) { extra(s.kills[f.id] ? 2 : 4); s.kills[f.id]++; s.hunt = 0; p.slain.push(f.id); out.slain = f; }
-    }
-    if (p.m === 'boss') {
-      const b = boss(s); s.wound += n; out.hit = n;
-      if (s.wound >= b.hp) { extra(10); s.beat++; s.wound = 0; out.won = b; }
-    }
-    p.gain += out.gain;
-    if (x.id !== 'march' && !p.did.includes(x.id)) p.did.push(x.id);
-    p.sw = 0;
-    return out;
-  }
-
-  // Banks loads at the end of a round. `kind` is what was played, or 'own' for a workout done without the app.
-  function bank(s, day, n, kind) {
-    const gain = Math.min(n, leftToday(s, day));
-    if (gain <= 0) return null;
-    const rested = isRested(s, day), first = leftToday(s, day) === CAP, before = craft(s.total).i, was = rank(power(s));
-    const bonus = rested ? (s.runes.includes('rest') ? 2 : REST_LOADS) : 0;
-    s.total += gain + bonus;
-    if (rested) s.pow.fame += REST_POWER;
-    if (kind === 'own') { s.pow.might += 2 * gain; s.pow.legs += gain; s.pow.grit += gain; }
-    s.today = { day, loads: CAP - leftToday(s, day) + gain };
-    s.last = day;
-    if (kind === 'own' || isLift(kind)) s.lastLift = day;
-    const e = entry(s, day);
-    e.loads = s.today.loads; e.rested = e.rested || rested;
-    if (!e.did.includes(kind)) e.did.push(kind);
-    let find = null;
-    if (first && s.finds < SAGA.length) find = SAGA[s.finds++];
-    const after = craft(s.total).i, now = rank(power(s));
-    return { gain, bonus, rested, find, made: after > before ? gearAt(before) : null, rank: now !== was ? now : null };
-  }
-
-  return { CAP, PATS, ATTRS, SLOTS, MOVES, SIZES, MISSIONS, FIGHT, REALMS, FOES, BOSSES, GEAR, RUNES, SAGA, fresh, clean, newer, dayOf, entry,
-    craft, owned, has, power, rank, realm, boss, bossReady, foe, runeDue, leftToday, isRested, liftedYesterday, isLift, jobs, choices, twist, bored,
-    okSize, sizes, weight, nudge, rate, week, blessing, preview, begin, steps, isOpen, pool, move, step, doSet, bank };
-})();
-if (typeof module !== 'undefined') module.exports = Game;
+export function slay(s, foe, boss) { s.coins += boss ? 200 : 25; if (boss) { s.realm++; s.slain = 0; s.wound = 0; s.bosses++; } else s.slain++; }
+// ---------- Walks ----------
+export const walkEvery = s => perk(s, 'path') ? 3 : 4;
+export function walkEnd(s, min, d, now) {
+  min = Math.max(0, Math.min(90, min)); const e = today(s, d), room = Math.max(0, 90 - e.walk), m = Math.min(min, room), finds = Math.floor(m / walkEvery(s)), g = gain(s, { stamina: m * 4, legs: m * .8 }); e.walk += m; const coins = Math.round(m * 2 + finds * 8); s.coins += coins; quest(s, 'walk', m, d); return { min: m, finds, coins, ...g, chest: m >= 15 };
+}
+export const LORE = ['A cairn with your family’s mark on it.', 'Wolf tracks, a day old. They turned back.', 'An old woman nods at you like she knows you.', 'Three ravens. One of them follows.', 'A sword hilt in the stream, rusted through.', 'Smoke on the far shore, where no one lives.', 'Someone has been repairing this path. No one knows who.', 'A carved face in a tree, smiling.', 'The wind drops. For a moment, everything is quiet.', 'A child’s wooden horse, left on a stone.', 'You can see your fire from here, very small.', 'Runes on a boulder: KEEP GOING.', 'A stranger raises a hand from the other hill.', 'The ground is warm here. Strange.', 'You remember a song and can’t place it.'];
