@@ -1,12 +1,14 @@
 # Ridge Saga
 
+They killed your wolf. You're too weak to do anything about it. Yet.
+
 You lift, and your Viking lifts with you. Every rep makes you both stronger. A home workout game built with ADHD in mind.
 
 **Play:** https://matnic2007.github.io/ridge-saga/
 
 Plain HTML, CSS and JavaScript with no build step. 3D by [three.js](https://threejs.org) (MIT, in `vendor/`). Bodies, faces and hair are built from [MakeHuman](http://www.makehumancommunity.org) assets (CC0, in `models/`). Progress is saved on your device only.
 
-- `people.js` shapes the bodies and cuts the clothes, `hero.js` dresses and poses the characters, `moves.js` animates the exercises, `world.js` has the places and monsters, `game.js` has the rules, `app.js` has the screens.
+- `people.js` shapes the bodies and cuts the clothes, `hero.js` dresses and poses the characters, `moves.js` animates the exercises, `world.js` has the places and monsters, `game.js` has the rules, `app.js` has the screens, `story.js` and `wolf.js` tell the story, `map.js` draws the map.
 - Add `#sandbox` to the address for a separate test save that can skip days.
 - Run the rule tests with `node game.test.js`.
 

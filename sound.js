@@ -16,6 +16,8 @@ export const sfx = new Proxy({
   ready: () => tone(330, .13, .16, 'square', 330), go: () => tone(660, .35, .18, 'square', 660),
   swing: () => hiss(.22, .25, 900, .7), hit: () => { tone(150, .25, .6, 'sine', 42); hiss(.14, .4, 1800, .6); }, crit: () => { tone(190, .4, .8, 'sine', 36); hiss(.3, .5, 2600, .5); tone(1320, .5, .13, 'triangle', 880); },
   kill: () => { tone(110, .9, .6, 'sawtooth', 32); hiss(.7, .3, 500, .5); }, roar: () => { tone(95, .9, .35, 'sawtooth', 52); hiss(.8, .3, 380, .9); },
+  howl: () => { for (const [f, w, v] of [[1, 0, .16], [1.006, .05, .1], [1.5, .9, .05]]) { tone(290 * f, .9, v, 'sine', 470 * f, w); tone(470 * f, 2.2, v, 'sine', 395 * f, w + .75); } },
+  parry: () => { tone(1750, .3, .16, 'triangle', 1300); tone(2640, .22, .09, 'sine', 2200); hiss(.09, .35, 4200, .8); }, broke: () => { tone(160, .7, .7, 'sine', 40); hiss(.5, .5, 1500, .5); [0, .06, .12].forEach(w => tone(2100 - w * 4000, .25, .1, 'triangle', 900, w)); }, dodge: () => hiss(.2, .22, 1400, .5), heart: () => { tone(62, .16, .8, 'sine', 44); tone(56, .2, .6, 'sine', 38, .2); },
   level: () => [0, 3, 5, 7, 10].forEach((n, i) => { tone(note(n), .7, .16, 'triangle', undefined, i * .09); tone(note(n) / 2, .7, .1, 'sine', undefined, i * .09); }),
   chest: () => { hiss(.4, .16, 700, 2); [0, 4, 7, 9, 12].forEach((n, i) => tone(note(n), .9, .11, 'sine', undefined, .3 + i * .07)); }, coin: () => { tone(988, .1, .1, 'square'); tone(1319, .3, .1, 'square', undefined, .07); }, equip: () => { hiss(.1, .25, 3000, 2); tone(240, .15, .2, 'triangle', 180); }, step: () => hiss(.07, .1, 300, 1),
 }, { get: (o, k) => (...a) => { if (on.sound) o[k]?.(...a); } });
@@ -26,3 +28,13 @@ let voice; const pick = () => { const v = speechSynthesis.getVoices().filter(x =
 export function say(text, cut = true) { if (!on.voice || !('speechSynthesis' in window)) return; try { if (cut) speechSynthesis.cancel(); if (!voice) pick(); const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 1.12; u.pitch = .85; speechSynthesis.speak(u); } catch { /* no voice on this device */ } }
 export const hush = () => { try { speechSynthesis.cancel(); } catch { /* fine */ } };
 export const buzz = p => { if (on.buzz) navigator.vibrate?.(p); };
+
+// Slow chords under the story. n picks the chord, -1 fades everything out.
+let held = []; const CH = [[0, 7, 14, 15], [3, 10, 15, 19], [8, 12, 15, 20], [-2, 5, 10, 13], [-4, 3, 8, 11], [0, 7, 12, 15], [-4, 3, 8, 15]];
+export function pad(n) {
+  if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime; for (const g of held) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.0001, t, .6); } held = []; if (n < 0 || !on.music) return;
+  CH[n % CH.length].forEach((k, i) => { const f = 110 * 2 ** (k / 12); for (const d of [-3, 4]) { const o = ctx.createOscillator(), l = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d * (1 + i * .5); l.type = 'lowpass'; l.frequency.setValueAtTime(260, t); l.frequency.linearRampToValueAtTime(620, t + 6); g.gain.setValueAtTime(.0001, t); g.gain.setTargetAtTime(.055 / (1 + i * .3), t + .1, 1.1); o.connect(l).connect(g).connect(music); o.start(t); o.stop(t + 16); held.push(g); } });
+}
+// A short brass climb for the training montage and for getting back up.
+function brass(f, d, w, v = .13) { if (!ctx || ctx.state !== 'running' || !on.music) return; const t = ctx.currentTime + w; for (const dt of [-5, 5]) { const o = ctx.createOscillator(), l = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; l.type = 'lowpass'; l.frequency.setValueAtTime(300, t); l.frequency.exponentialRampToValueAtTime(2300, t + .07); l.frequency.exponentialRampToValueAtTime(850, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .035); g.gain.setTargetAtTime(.0001, t + d * .75, .07); o.connect(l).connect(g).connect(music); o.start(t); o.stop(t + d + .5); } }
+export function anthem(beats = 5, step = .84) { const M = [[0, 7], [3, 10], [5, 12], [8, 15], [10, 17], [12, 19]]; for (let b = 0; b < beats; b++) { const w = b * step, c = M[Math.min(b, 5)]; drum(82, .7, w); drum(110, .4, w + step / 2); drum(140, .3, w + step * .75); brass(220 * 2 ** (c[0] / 12), step * .45, w); brass(220 * 2 ** (c[0] / 12), step * .2, w + step * .5, .09); brass(220 * 2 ** (c[1] / 12), step * .3, w + step * .7, .11); } const e = beats * step; for (const k of [0, 7, 12, 16]) brass(220 * 2 ** (k / 12), 1.5, e, .1); drum(70, .9, e); }

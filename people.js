@@ -14,7 +14,7 @@ const loader = new T.TextureLoader(), texs = {}, load = async (n, srgb) => { con
 await Promise.all([...['skin0', 'skin1', 'eye-brown', 'eye-blue'].map(n => load(n, 1)), ...['short02', 'short04', 'short03', 'long01', 'braid01', 'ponytail01', 'brows', 'browsF', 'lashes'].map(n => load(n))]);
 export const TEX = texs;
 
-export const HERO = { leg: 1, torso: 1, arm: 1, sh: 1, hip: 1, head: 1, bulk: 0, belly: 0 };
+export const HERO = { leg: 1, torso: 1, arm: 1, sh: 1, hip: 1, head: 1, bulk: 0, belly: 0, thin: 0 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, V3 = (...a) => new T.Vector3(...a);
 // Skin triangles and neighbours, by point rather than by texture corner, so seams never show.
 const tris = p => Uint16Array.from(p.i, q => p.v[q]), BODY = tris(PART.body);
@@ -37,8 +37,17 @@ export function shape(d, m, frame, look = {}) {
   let floor = 1e9; for (let i = 0; i < SKIN; i++) floor = Math.min(floor, p[i * 3 + 1]); for (let i = 0; i < N; i++) { p[i * 3] *= U; p[i * 3 + 1] = (p[i * 3 + 1] - floor) * U; p[i * 3 + 2] *= U; }
   const J = {}; for (const k in meta.joints) { const v = meta.joints[k], c = V3(); for (const i of v) c.add(V3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])); J[k] = c.divideScalar(v.length); }
   J.pelvis = J.hipL.clone().add(J.hipR).multiplyScalar(.5);
+  if (d.thin > 0) waste(p, J, d.thin);
   if (['leg', 'arm', 'sh', 'hip', 'head', 'torso'].some(k => d[k] !== 1)) resize(p, J, d);
   return { p, J, F, m, wrist: { L: meta.joints.wrL, R: meta.joints.wrR } };
+}
+// Skin and bones: flesh falls away from the limbs and belly, but joints stay as wide as ever.
+function waste(p, J, k) {
+  const L = {}, tor = { pelvis: 1, spine: 1, chest: 1, clavL: 1, clavR: 1, neck: 1 }, y0 = J.pelvis.y, y1 = J.neck.y; for (const s of ['L', 'R']) { L['arm' + s] = ['sh', 'el', .4]; L['fore' + s] = L['twist' + s] = ['el', 'wr', .5]; L['thigh' + s] = ['hip', 'knee', .46]; L['shin' + s] = ['knee', 'ankle', .5]; for (const b of ['arm', 'fore', 'twist', 'thigh', 'shin']) { const q = L[b + s]; const a = J[q[0] + s], e = J[q[1] + s]; L[b + s] = { a, d: e.clone().sub(a), l2: e.distanceToSquared(a), mid: q[2] }; } }
+  const v = V3(), o = V3(), r = V3();
+  for (let i = 0; i < N; i++) { v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); r.set(0, 0, 0); let t = 0; for (let c = 0; c < 4; c++) { const w = SW[i * 4 + c]; if (!w) continue; const b = BONES[SI[i * 4 + c]], q = L[b]; t += w; if (q) { o.copy(v).sub(q.a); const u = o.dot(q.d) / q.l2, end = Math.exp(-(((u < .5 ? u : 1 - u) / .13) ** 2)), f = 1 - k * (1 - (q.mid + (.78 - q.mid) * end)); o.addScaledVector(q.d, -u).multiplyScalar(f).addScaledVector(q.d, u).add(q.a); r.addScaledVector(o, w); } else if (tor[b]) { const u = (v.y - y0) / (y1 - y0), wa = Math.exp(-(((u - .3) / .22) ** 2)), up = smooth(.55, .85, u), fx = 1 - k * (.27 + .1 * wa - .03 * up), fz = 1 - k * (.32 + .17 * wa - .04 * up), z = J.spine.z - .01; r.addScaledVector(o.set(v.x * fx, v.y, z + (v.z - z) * fz), w); } else r.addScaledVector(v, w); }
+    if (t) { p[i * 3] = r.x / t; p[i * 3 + 1] = r.y / t; p[i * 3 + 2] = r.z / t; } }
+  for (const s of ['L', 'R']) for (const n of ['clav']) J[n + s].x *= 1 - k * .16;
 }
 // Other creatures: longer arms, shorter legs, bigger heads.
 function resize(p, J, d) {
