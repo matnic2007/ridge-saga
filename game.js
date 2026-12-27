@@ -113,7 +113,7 @@ export const fresh = now => ({
   v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
   worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 7, legs: 5, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), perks: [], ranks: {}, paths: {}, traded: 0, camp: zero(CAMP),
   kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
-  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35, gentle: false }, job: null, craft: { drill: 0, work: 0, hunt: 0, quarry: 0, search: 0 }, keeps: [], road: 2, bag: { wood: 0, stone: 0, food: 0, hide: 0, iron: 0 }, tools: { axe: 1, spear: 1, pick: 1 }, traps: [], trips: { day: -1, n: 0 }, shamed: false, felled: 0, house: 0, yard: noYard(), carved: 0, fuel: 0, fed: 0, salvaged: false, oath: 0, kept: 0, done: 0, eased: -1, restedOn: -1, skirm: -1, fresh: 0, steps: [], stars: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0, spoils: false, prize: null, losses: {},
+  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35, gentle: false }, job: null, craft: { drill: 0, work: 0, hunt: 0, quarry: 0, search: 0 }, keeps: [], road: 2, bag: { wood: 0, stone: 0, food: 0, hide: 0, iron: 0 }, tools: { axe: 1, spear: 1, pick: 1 }, traps: [], trips: { day: -1, n: 0 }, shamed: false, felled: 0, house: 0, yard: noYard(), carved: 0, fuel: 0, fed: 0, salvaged: false, oath: 0, kept: 0, done: 0, eased: -1, restedOn: -1, skirm: -1, fresh: 0, steps: [], known: [], stars: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0, spoils: false, prize: null, losses: {},
 });
 
 // Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
@@ -137,7 +137,8 @@ export function clean(raw, now) {
   if (has(JOBS, raw.job?.id) && Number.isFinite(raw.job.from) && raw.job.from <= now) s.job = { id: raw.job.id, from: raw.job.from, boost: num(raw.job.boost, 0, 99, 0), at: num(raw.job.at, 0, now, raw.job.from) }; for (const k of Object.keys(JOBS)) s.craft[k] = num(raw.craft?.[k], 0, 1e5, 0); s.keeps = list(raw.keeps, k => has(KEEPS, k));
   if (Number.isFinite(raw.walk?.from) && raw.walk.from <= now) s.walk = { from: raw.walk.from, goal: int(raw.walk.goal, 5, 90, 20), dist: num(raw.walk.dist, 0, 1e5, 0) }; if (Number.isInteger(raw.hurt?.day)) s.hurt = { day: raw.hurt.day, ids: list(raw.hurt.ids, k => has(MOVES, k)) }; s.seen = Number.isInteger(raw.seen) ? raw.seen : null; s.owed = int(raw.owed, 0, 3, 0); s.spoils = !!raw.spoils; if (raw.prize && typeof raw.prize === 'object') s.prize = { luck: int(raw.prize.luck, 0, 1, 0), slots: list(raw.prize.slots, k => has(SLOTS, k)) }; for (const k of Object.keys(FOE)) if (raw.losses?.[k] > 0) s.losses[k] = int(raw.losses[k], 0, 99, 0);
   for (const k of Object.keys(TOOLS)) s.tools[k] = int(raw.tools?.[k], 1, TOOLS[k].length, 1); s.traps = (Array.isArray(raw.traps) ? raw.traps : []).filter(t => Number.isFinite(t) && t > 0 && t <= now).slice(0, 4); if (Number.isInteger(raw.trips?.day)) s.trips = { day: raw.trips.day, n: int(raw.trips.n, 0, 99, 0) };
-  s.felled = int(raw.felled, 0, 1e6, 0); s.shamed = raw.shamed === undefined ? s.slain > 0 || s.realm > 0 || s.fell.length > 0 : !!raw.shamed; if (unmet(s)) s.steps = s.steps.filter(k => k !== 'face'); if (raw.coins > 0) cash(s, num(raw.coins, 0, 1e7, 0));   // coins are gone; old ones are traded for supplies
+  s.felled = int(raw.felled, 0, 1e6, 0); s.known = Object.keys(ABLE).filter(k => Array.isArray(raw.known) ? raw.known.includes(k) : hasTrained(s) || s.slain > 0 || beatenCount(s) > 0);   // sagas from before this keep everything
+  s.shamed = raw.shamed === undefined ? s.slain > 0 || s.realm > 0 || s.fell.length > 0 : !!raw.shamed; if (unmet(s)) s.steps = s.steps.filter(k => k !== 'face'); if (raw.coins > 0) cash(s, num(raw.coins, 0, 1e7, 0));   // coins are gone; old ones are traded for supplies
   return s;
 }
 const cash = (s, n) => stash(s, { iron: Math.min(120, Math.round(n / 14)), hide: Math.min(120, Math.round(n / 18)), wood: Math.min(400, Math.round(n / 4)), stone: Math.min(300, Math.round(n / 6)) });
@@ -395,7 +396,7 @@ export const NOTCH = 5; export function keepOath(s) { s.kept++; const gift = s.k
 // ---------- Supplies, warmth and food ----------
 export const stash = (s, o) => { for (const [k, n] of Object.entries(o)) s.bag[k] = (s.bag[k] || 0) + n; };
 export const canPay = (s, cost) => Object.entries(cost).every(([k, n]) => s.bag[k] >= n), pay = (s, cost) => { if (!canPay(s, cost)) return false; for (const [k, n] of Object.entries(cost)) s.bag[k] -= n; return true; };
-export const LOG = 3, STEW = 5;   // hours a log burns, food in a stew before there's a BBQ pit
+export const LOG = 3, STEW = 5;   // hours a log burns, food in a stew before there's a roasting pit
 export const fuelMax = s => 12 + s.camp.fire * 6;
 export const lit = (s, now) => s.fuel > now, fuelLeft = (s, now) => Math.max(0, (s.fuel - now) / HR);
 export function stoke(s, now, n = 1) { const room = Math.ceil((fuelMax(s) - fuelLeft(s, now)) / LOG - .05), k = Math.min(n, room, s.bag.wood); if (k < 1) return 0; s.bag.wood -= k; s.fuel = Math.min(now + fuelMax(s) * HR, Math.max(now, s.fuel) + k * LOG * HR); quest(s, 'fire', 1, dayOf(now)); return k; }
@@ -426,6 +427,18 @@ export const STEPS = {
 const stepDone = (s, k, now) => ({ salvage: s.salvaged, fire: lit(s, now) || s.steps.includes('train'), face: !unmet(s), train: s.days.some(e => Object.values(e.sets).some(Boolean)), win: s.slain > 0 || beatenCount(s) > 0, shelter: s.house > 0, tree: !!s.felled, job: !!s.job || Object.values(s.craft).some(Boolean), hides: s.house > 1, peak: beatenCount(s) > 0 })[k];
 // They've never been face to face: no scene, no win. Whoever fights the Trapper first gets thrown.
 export const unmet = s => !s.shamed && !s.slain && !beatenCount(s), hasTrained = s => s.days.some(e => Object.values(e.sets).some(Boolean));
+// What a new player can do opens one thing at a time. Each waits for the one before it, then gets a short introduction at camp.
+// when: what has to happen first. past: already doing it, so there's nothing to introduce. Fighting and training are never held back.
+export const ABLE = {
+  woods: { name: 'The woods', after: 'your first workout', when: s => hasTrained(s) || s.slain > 0 || beatenCount(s) > 0, past: () => false },
+  jobs: { name: 'Work for your Viking', after: 'your first tree', when: s => !!s.felled, past: s => s.steps.includes('job') },
+  base: { name: 'Your home', after: 'their first job', when: s => s.steps.includes('job') || !!nextHouse(s) && canUpgrade(s).house && s.house > 0, past: s => s.house > 1 },
+  map: { name: 'The mountains', after: 'a better shelter', when: s => s.house > 1 || bossOpen(s) || beatenCount(s) > 0, past: s => beatenCount(s) > 0 },
+};
+export const able = (s, k) => !ABLE[k] || s.known.includes(k), taught = (s, k) => { if (ABLE[k] && !s.known.includes(k)) s.known.push(k); };
+// The next thing to introduce, or null when it hasn't been earned yet. Later ones wait their turn.
+export function lesson(s) { for (const k of Object.keys(ABLE)) { if (s.known.includes(k)) continue; if (!ABLE[k].when(s)) return null; if (!ABLE[k].past(s)) return k; taught(s, k); } return null; }
+export const lessonNext = s => Object.keys(ABLE).find(k => !s.known.includes(k)) || null;
 export const stepNow = s => Object.keys(STEPS).find(k => !s.steps.includes(k)) || null;
 export function stepClaim(s, now) { const out = []; for (const k of Object.keys(STEPS)) if (!s.steps.includes(k) && stepDone(s, k, now)) { s.steps.push(k); stash(s, STEPS[k][2]); out.push(k); } return out; }
 

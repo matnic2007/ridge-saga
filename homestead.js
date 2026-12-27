@@ -22,7 +22,7 @@ const fence = (l, a = []) => { for (let x = 0; x < 8; x++) if (x !== 4) a.push({
 const one = (p, x, z, r) => () => [{ p, x, z, r }];
 // after: mountains taken first. job: which work goes faster, 6% a level.
 export const YARD = {
-  smoker: { name: 'BBQ pit', text: 'Stews take less food.', cost: [{ wood: 14, stone: 16 }, { wood: 70, stone: 80, iron: 8 }], comfort: 1, put: one('smoker', 2, 5) },
+  smoker: { name: 'Roasting pit', text: 'Stews take less food.', cost: [{ wood: 14, stone: 16 }, { wood: 70, stone: 80, iron: 8 }], comfort: 1, put: one('smoker', 2, 5) },
   outhouse: { name: 'Outhouse', text: 'A small dignity.', cost: [{ wood: 32, stone: 6 }], comfort: 2, put: one('outhouse', 0, 2, 0) },
   shed: { name: 'Woodshed', text: 'Dry wood, sharp axe.', cost: [{ wood: 40 }, { wood: 150, stone: 40 }, { wood: 480, stone: 120, iron: 30 }], job: 'work', put: l => [{ p: 'logs', x: 7, z: 3, r: 1 }, ...(l > 1 ? [{ p: 'logs', x: 7, z: 2, r: 1 }] : []), ...(l > 2 ? [{ p: 'barrel', x: 7, z: 4 }] : [])] },
   fence: { name: 'Fence', text: 'So you know where home starts.', cost: [{ wood: 50 }, { wood: 140, stone: 20 }, { wood: 420, hide: 30, iron: 24 }], comfort: 1, put: l => fence(l) },
@@ -32,8 +32,8 @@ export const YARD = {
   wolf: { name: 'Carving of {wolf}', text: 'She keeps watch by the path.', cost: [{ wood: 60, stone: 30 }], comfort: 3, put: one('wolf', 5, 5) },
   well: { name: 'Well', text: 'Cold, clean and close.', cost: [{ wood: 60, stone: 130 }], comfort: 2, after: 1, put: one('well', 0, 5) },
   garden: { name: 'Herb garden', text: 'Something growing, for a change.', cost: [{ wood: 90, stone: 60 }, { wood: 260, stone: 180 }], comfort: 2, after: 2, put: one('garden', 1, 5) },
-  bath: { name: 'Hot tub', text: 'Your legs will thank you.', cost: [{ wood: 300, stone: 260, iron: 20 }], comfort: 4, after: 3, put: one('bath', 0, 3) },
-  canoe: { name: 'Red canoe', text: 'For the far side of the lake.', cost: [{ wood: 420, hide: 50, iron: 12 }], comfort: 2, after: 4, put: one('canoe', 7, 1) },
+  bath: { name: 'Bathing tub', text: 'Your legs will thank you.', cost: [{ wood: 300, stone: 260, iron: 20 }], comfort: 4, after: 3, put: one('bath', 0, 3) },
+  canoe: { name: 'Birchbark canoe', text: 'For the far side of the lake.', cost: [{ wood: 420, hide: 50, iron: 12 }], comfort: 2, after: 4, put: one('canoe', 7, 1) },
   tower: { name: 'Watchtower', text: 'No one walks up on you again.', cost: [{ wood: 900, stone: 420, iron: 60 }], comfort: 3, after: 6, put: one('tower', 0, 0) },
   beacon: { name: 'Beacon', text: 'Lit, it can be seen from every peak.', cost: [{ wood: 900, stone: 1400, iron: 90 }], comfort: 4, after: 9, put: one('beacon', 7, 0) },
 };

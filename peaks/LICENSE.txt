@@ -1,0 +1,6 @@
+The mountains in this folder are painted by this project's own tools from real elevation data, fetched as Terrain Tiles (https://registry.opendata.aws/terrain-tiles/).
+
+Contains information licensed under the Open Government Licence - Canada (Natural Resources Canada, Canadian Digital Elevation Data).
+https://open.canada.ca/en/open-government-licence-canada
+SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.
+ETOPO1: U.S. National Oceanic and Atmospheric Administration.
