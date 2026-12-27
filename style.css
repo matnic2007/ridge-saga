@@ -146,3 +146,12 @@ button{font-size:16px}.where{font-size:15px;font-weight:400;color:var(--soft);te
 
 .more{font-size:14px;color:var(--soft);padding:16px 0 4px}
 .chartsheet{animation:none}
+
+/* Menu lines with a few words under them, switches, and the tour */
+.line.desc{min-height:62px;padding:9px 0}.line.desc small,.ask small{display:block;font-size:14px;font-weight:400;color:var(--soft);line-height:1.35;margin-top:2px}.line.desc>span{flex:none}
+.flick{display:flex;align-items:center;gap:10px}.flick em{font-style:normal}.flick i{position:relative;width:50px;height:30px;border-radius:15px;background:#ffffff2b;box-shadow:inset 0 0 0 1px #ffffff59}.flick i::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}[aria-checked=true] .flick i{background:#5fae7a}[aria-checked=true] .flick i::after{transform:translateX(20px)}
+.ask{padding:12px 0 2px}.ask>b{font-size:17px;font-weight:600;text-shadow:var(--sh)}.ask .seg{margin-top:4px}
+.how1{margin:0;padding:0;list-style:none;counter-reset:n}.how1 li{counter-increment:n;position:relative;padding:11px 0 11px 40px;border-bottom:1px solid var(--line)}.how1 li::before{content:counter(n);position:absolute;left:4px;top:11px;font:600 22px/1.2 var(--f);color:var(--soft)}.how1 b{font-size:17px}.how1 p{font-size:15px;color:var(--soft)}
+.nudge{align-self:center;margin:-2px 0 -4px;font-weight:600;font-size:15px;text-shadow:var(--sh);animation:nudge 1.1s ease-in-out infinite alternate}.nudge::after{content:"";display:block;width:12px;height:12px;margin:1px auto 5px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}@keyframes nudge{to{transform:translateY(5px)}}
+.tag.small b{font-size:14px;font-weight:400}.tag.small i{width:9px;height:9px;border-width:2px}.tag.faint{opacity:.38}.all.spot{background:var(--glass);color:#0a1822;text-shadow:none;outline:3px solid #fff;outline-offset:3px}.alts .step{margin-left:auto;align-self:center;color:var(--soft)}.nowrap{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.nudge{animation:none}.flick i::after{transition:none}}

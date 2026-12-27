@@ -19,20 +19,22 @@ export const HOUSE = [
   ['Jarl’s hall', 'Two floors. Songs get written about places like this.', { wood: 2600, stone: 2200, hide: 200, iron: 270, food: 1000 }, 35, hall('slate', { wall: S.stone, floor: S.deck })],
 ];
 const fence = (l, a = []) => { for (let x = 0; x < 8; x++) if (x !== 4) a.push({ p: 'fence', x, z: 6, e: 0 }); if (l > 1) for (let z = 0; z < 6; z++) a.push({ p: 'fence', x: 0, z, e: 1 }, { p: 'fence', x: 8, z, e: 1 }); if (l > 2) a.push({ p: 'arch', x: 4, z: 5 }); return a; };
-const one = (p, x, z, r) => () => [{ p, x, z, r }];
-// after: mountains taken first. job: which work goes faster, 6% a level.
+const one = (p, x, z, r) => l => [{ p, x, z, r, l }];
+// What the next level of something says. l: how many it has now
+export const yardText = (id, l) => l && YARD[id].next?.[l - 1] || YARD[id].text;
+// after: mountains taken first. job: which work goes faster, 6% a level. next: what the second level brings, then the third.
 export const YARD = {
-  smoker: { name: 'Roasting pit', text: 'Stews take less food.', cost: [{ wood: 14, stone: 16 }, { wood: 70, stone: 80, iron: 8 }], comfort: 1, put: one('smoker', 2, 5) },
-  outhouse: { name: 'Outhouse', text: 'A small dignity.', cost: [{ wood: 32, stone: 6 }], comfort: 2, put: one('outhouse', 0, 2, 0) },
-  shed: { name: 'Woodshed', text: 'Dry wood, sharp axe.', cost: [{ wood: 40 }, { wood: 150, stone: 40 }, { wood: 480, stone: 120, iron: 30 }], job: 'work', put: l => [{ p: 'logs', x: 7, z: 3, r: 1 }, ...(l > 1 ? [{ p: 'logs', x: 7, z: 2, r: 1 }] : []), ...(l > 2 ? [{ p: 'barrel', x: 7, z: 4 }] : [])] },
-  fence: { name: 'Fence', text: 'So you know where home starts.', cost: [{ wood: 50 }, { wood: 140, stone: 20 }, { wood: 420, hide: 30, iron: 24 }], comfort: 1, put: l => fence(l) },
-  drying: { name: 'Drying rack', text: 'Nothing goes to waste.', cost: [{ wood: 45, hide: 6 }, { wood: 160, hide: 24 }, { wood: 460, hide: 60, iron: 20 }], job: 'hunt', put: one('rack', 3, 5) },
-  bench: { name: 'Stonecutter’s bench', text: 'The right wedge for every rock.', cost: [{ wood: 40, stone: 40 }, { wood: 130, stone: 150, iron: 10 }, { wood: 400, stone: 440, iron: 40 }], job: 'quarry', put: one('bench', 0, 4) },
-  torches: { name: 'Torches', text: 'You can find your way back in the dark.', cost: [{ wood: 24, hide: 3 }, { wood: 110, hide: 12, iron: 6 }], comfort: 1, put: l => [{ p: 'torch', x: 2, z: 4 }, ...(l > 1 ? [{ p: 'torch', x: 5, z: 4 }] : [])] },
+  smoker: { name: 'Roasting pit', text: 'Stews take less food.', next: ['A turning spit and a roof over the coals.'], cost: [{ wood: 14, stone: 16 }, { wood: 70, stone: 80, iron: 8 }], comfort: 1, put: one('smoker', 2, 5) },
+  outhouse: { name: 'Outhouse', text: 'A small dignity.', next: ['A proper roof, a stone step and a lantern for the dark.', 'Stone walls and carved gables. Finer than some people’s houses.'], cost: [{ wood: 32, stone: 6 }, { wood: 110, stone: 45, hide: 6 }, { wood: 340, stone: 260, iron: 22 }], comfort: 2, put: one('outhouse', 0, 2, 0) },
+  shed: { name: 'Woodshed', text: 'Dry wood, sharp axe.', next: ['Twice the stack.', 'Barrels, and dry kindling all winter.'], cost: [{ wood: 40 }, { wood: 150, stone: 40 }, { wood: 480, stone: 120, iron: 30 }], job: 'work', put: l => [{ p: 'logs', x: 7, z: 3, r: 1 }, ...(l > 1 ? [{ p: 'logs', x: 7, z: 2, r: 1 }] : []), ...(l > 2 ? [{ p: 'barrel', x: 7, z: 4 }] : [])] },
+  fence: { name: 'Fence', text: 'So you know where home starts.', next: ['All the way around.', 'A carved gate to walk in under.'], cost: [{ wood: 50 }, { wood: 140, stone: 20 }, { wood: 420, hide: 30, iron: 24 }], comfort: 1, put: l => fence(l) },
+  drying: { name: 'Drying rack', text: 'Nothing goes to waste.', next: ['A second frame, twice the hides.', 'A roof, so rain never spoils a hunt.'], cost: [{ wood: 45, hide: 6 }, { wood: 160, hide: 24 }, { wood: 460, hide: 60, iron: 20 }], job: 'hunt', put: one('rack', 3, 5) },
+  bench: { name: 'Stonecutter’s bench', text: 'The right wedge for every rock.', next: ['A grinding wheel for the edges.', 'A roof overhead and iron on the wall.'], cost: [{ wood: 40, stone: 40 }, { wood: 130, stone: 150, iron: 10 }, { wood: 400, stone: 440, iron: 40 }], job: 'quarry', put: one('bench', 0, 4) },
+  torches: { name: 'Torches', text: 'You can find your way back in the dark.', next: ['One on each side of the path.'], cost: [{ wood: 24, hide: 3 }, { wood: 110, hide: 12, iron: 6 }], comfort: 1, put: l => [{ p: 'torch', x: 2, z: 4 }, ...(l > 1 ? [{ p: 'torch', x: 5, z: 4 }] : [])] },
   wolf: { name: 'Carving of {wolf}', text: 'She keeps watch by the path.', cost: [{ wood: 60, stone: 30 }], comfort: 3, put: one('wolf', 5, 5) },
-  well: { name: 'Well', text: 'Cold, clean and close.', cost: [{ wood: 60, stone: 130 }], comfort: 2, after: 1, put: one('well', 0, 5) },
-  garden: { name: 'Herb garden', text: 'Something growing, for a change.', cost: [{ wood: 90, stone: 60 }, { wood: 260, stone: 180 }], comfort: 2, after: 2, put: one('garden', 1, 5) },
-  bath: { name: 'Bathing tub', text: 'Your legs will thank you.', cost: [{ wood: 300, stone: 260, iron: 20 }], comfort: 4, after: 3, put: one('bath', 0, 3) },
+  well: { name: 'Well', text: 'Cold, clean and close.', next: ['A stone apron, a trough and a slate roof.'], cost: [{ wood: 60, stone: 130 }, { wood: 280, stone: 420, iron: 30 }], comfort: 2, after: 1, put: one('well', 0, 5) },
+  garden: { name: 'Herb garden', text: 'Something growing, for a change.', next: ['Taller rows, and a trellis of beans.'], cost: [{ wood: 90, stone: 60 }, { wood: 260, stone: 180 }], comfort: 2, after: 2, put: one('garden', 1, 5) },
+  bath: { name: 'Bathing tub', text: 'Your legs will thank you.', next: ['Paving, a stove to heat it and a roof for the snow.'], cost: [{ wood: 300, stone: 260, iron: 20 }, { wood: 700, stone: 620, hide: 40, iron: 70 }], comfort: 4, after: 3, put: one('bath', 0, 3) },
   canoe: { name: 'Birchbark canoe', text: 'For the far side of the lake.', cost: [{ wood: 420, hide: 50, iron: 12 }], comfort: 2, after: 4, put: one('canoe', 7, 1) },
   tower: { name: 'Watchtower', text: 'No one walks up on you again.', cost: [{ wood: 900, stone: 420, iron: 60 }], comfort: 3, after: 6, put: one('tower', 0, 0) },
   beacon: { name: 'Beacon', text: 'Lit, it can be seen from every peak.', cost: [{ wood: 900, stone: 1400, iron: 90 }], comfort: 4, after: 9, put: one('beacon', 7, 0) },
