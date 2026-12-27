@@ -511,7 +511,7 @@ function tickHold(dt) { holding += dt / 1.5; $('.swear')?.style.setProperty('--p
 // What you hear at camp
 let airNow = ''; function ambience(force) {
   if (story || montage) return; const fight = view === 'battle' || view === 'ready', lit = G.lit(s, now()), hush1 = T || fight || ['title', 'make', 'names', 'kit', 'honest', 'shame'].includes(view), want = hush1 || !audio.sound ? '' : view === 'walk' || view === 'woods' ? view : (lit ? 'lit' : 'cold') + homePlace();
-  if (s.made) ready('camp', 'fight', 'up', 'climb', 'won'); if (view === 'home' && !s.shamed) ready('dread', 'loss');
+  if (!s.made) ready('opening'); if (s.made) ready('camp', 'fight', 'up', 'climb', 'won'); if (view === 'home' && !s.shamed) ready('dread', 'loss');
   if (view !== 'shame') score(!audio.music ? '' : fight ? upNext().boss ? 'boss' : 'fight' : view === 'beaten' || view === 'shamed' ? 'beaten' : 'camp');
   if (want === airNow && !force) return; if (want && !audio.ready) return; airNow = want; air(!want ? [] : want === 'walk' || want === 'woods' ? ['wind', 'birds', 'leaves'] : [...(lit ? ['fire'] : []), 'wind', 'water', homePlace() === 'night' ? 'crickets' : 'birds']);
 }

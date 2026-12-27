@@ -21,7 +21,7 @@ export const PLACES = {
   day: { glow: .35, sky: ['#2277c4', '#aed6ea'], fog: '#a2cde2', far: 145, sun: ['#fff0d2', 3.3, [4, 8, 5]], hemi: ['#cfe4ff', '#5d5a40', 1.15], cloud: .6, hi: [1.03, 1.01, .96] },
   dusk: { sky: ['#343464', '#f0865a'], fog: '#a8706c', far: 110, sun: ['#ff9d62', 3, [-6, 3.4, 4]], hemi: ['#9ba6de', '#533a35', .95], cloud: .7, mist: .18, hi: [1.07, .98, .92], lo: [.94, .95, 1.1] },
   night: { sky: ['#0a1330', '#23466b'], fog: '#1b3450', far: 100, sun: ['#9fc4ff', 1.25, [-4, 7, 4]], hemi: ['#7f9fdc', '#2c2a3c', 1.05], stars: 1, aurora: .8, cloud: .12, lo: [.92, .98, 1.12] },
-  lake: { mt: 'victoria', milk: .8, mtO: { az: -.34, size: 1.05 }, sky: ['#5b7fae', '#ffc68a'], fog: '#e0bb96', far: 90, sun: ['#ffc58c', 3.2, [5, 4, 5]], hemi: ['#c4d6ee', '#66513a', 1.05], cloud: .62, mist: .3, water: '#2fa9a6', dock: 1, hi: [1.07, 1, .92], lo: [.95, .97, 1.07] },
+  lake: { mt: 'victoria', milk: .8, mtO: { az: -.34, size: 1.05 }, sky: ['#5b7fae', '#ffc68a'], fog: '#e0bb96', far: 90, sun: ['#ffc58c', 3.2, [5, 4, 5]], hemi: ['#c4d6ee', '#66513a', 1.05], cloud: .62, mist: .1, water: '#2fa9a6', dock: 1, hi: [1.07, 1, .92], lo: [.95, .97, 1.07] },
   meadow: { mt: 'assiniboine', mtO: { az: -.2 }, sky: ['#3f83c4', '#dfe9d8'], fog: '#c2d6cc', far: 120, sun: ['#ffe6b4', 3.5, [5, 6, 4]], hemi: ['#d8e8ff', '#6a6a3c', 1.15], cloud: .6, grass: ['#6f8f3a', '#b9ab55'], flowers: 1, motes: ['#fff3c8', .12], hi: [1.06, 1.02, .92], sat: 1.18 },
   grove: { mt: 'temple', larch: 1, treeMix: 1, sky: ['#5d7fa0', '#f3cf9a'], fog: '#cdb78f', far: 58, sun: ['#ffd09a', 3.3, [5, 5, 4]], hemi: ['#c9d8e2', '#5c4c32', 1.0], cloud: .4, mist: .3, dense: 1, grass: ['#54713a', '#8f8a48'], motes: ['#ffe2a8', .1], hi: [1.07, 1.01, .91], lo: [.94, .99, 1.03] },
   snowfall: { mt: 'cascade', sky: ['#6d8096', '#d7dde2'], fog: '#c3ccd3', far: 44, sun: ['#ffe9d0', 1.35, [5, 5, 4]], hemi: ['#d5e4f2', '#8d949c', 1.35], ground: ['#e9eff4', '#c4d0da'], grass: ['#b9b48e', '#dfe7ec'], treeC: ['#3c5a55', '#6c8583'], frost: .55, water: '#6f8a9a', snow: 0, motes: ['#ffffff', -.55], cloud: .85 },
@@ -43,6 +43,8 @@ export const PLACES = {
   ridge: { sky: ['#1d3358', '#a9cfe0'], fog: '#9cbfd1', far: 54, sun: ['#d6ecff', 2.5, [5, 5, 4]], hemi: ['#c3e0ff', '#5f7488', 1.1], ground: ['#e4eef4', '#b4c8d6'], grass: ['#a9b6b8', '#dfeaf2'], tree: 'pine', treeC: ['#3d5f68', '#6f929c'], frost: .6, water: '#5e96b2', motes: ['#ffffff', -1], aurora: .9, stars: 1, snow: -2, cloud: .3, lo: [.92, .99, 1.1] },
   ember: { sky: ['#190d14', '#b5402a'], fog: '#5b231f', far: 46, sun: ['#ff8a4d', 2.8, [-4, 5, 4]], hemi: ['#ffa288', '#5a2a24', 2], ground: ['#2a2224', '#43302c'], grass: 0, tree: 'spike', treeC: ['#1d181b', '#2d2426'], water: '#ff5a1e', lava: 1, motes: ['#ff9a3d', 1.1], cloud: .9 },
 };
+// Her grave, in the snow, with the open lake below it.
+PLACES.shore = { ...PLACES.snowfall, mt: 'rundle', mtO: { az: -.3 }, sky: ['#5f7c99', '#e6d3c4'], fog: '#c9d0d6', far: 95, sun: ['#ffdcb8', 1.9, [5, 4, 5]], water: '#24576c', milk: .25, cloud: .6, shore: -8 };
 // Home is on the Vermilion Lakes, with Rundle across the water.
 const home = { ground: ['#566b3e', '#75694c'], grass: ['#566f34', '#98924e'], tree: 'pine', treeC: ['#2a5038', '#4c7446'], water: '#2f9a9c', milk: .6, mt: 'rundle', mtO: { az: -.06 } };
 const inPlot = (x, z, m = 0) => x > AT[0] - m && x < AT[0] + COLS * CELL + m && z > AT[1] - m && z < AT[1] + ROWS * CELL + m;
