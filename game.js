@@ -1,6 +1,7 @@
 // The rules. No screens in here, so everything can be tested and tuned.
 import { MOVES, PATS } from './moves.js';
-import { PIECES, comfort, shelter, cleanBase } from './build.js';
+import { HOUSE, YARD, nextHouse, yardCost, yardOpen, yardNew, walls, comfort, helps, layout, noYard, fromPieces, carveCost } from './homestead.js';
+export { HOUSE, YARD, nextHouse, yardCost, yardOpen, yardNew, layout, carveCost };
 export const GROUPS = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', core: 'Core', legs: 'Legs', glutes: 'Glutes' };
 export const STATS = { ...GROUPS, stamina: 'Stamina' };
 const PAT_GROUPS = { squat: ['legs', 'glutes'], hinge: ['glutes', 'back'], push: ['chest', 'shoulders'], pull: ['back', 'arms'], arms: ['arms', 'shoulders'], core: ['core'], carry: ['core', 'back'] };
@@ -39,7 +40,7 @@ export const PERKS = {
   small: ['Grit', 'Small Fires', '5-minute workouts give 50% more XP. For the hard days.', 2], rest: ['Grit', 'Deep Rest', 'Rested muscles earn even more: +50% instead of +25%.', 5], wind: ['Grit', 'Second Wind', 'After your 8th set, every set gives 30% more XP.', 8], back: ['Grit', 'Homecoming', 'Coming back after 3 or more days away starts with a free chest.', 12],
   eye: ['Fortune', 'Raven’s Eye', 'Better odds of rare loot in every chest.', 3], path: ['Fortune', 'Pathfinder', 'Walks turn up finds more often.', 3], haggle: ['Fortune', 'Waste Nothing', 'Everything you make at the workshop costs 25% less.', 7], four: ['Fortune', 'Greedy Hands', 'Chests show 4 cards instead of 3.', 11],
 };
-export const CAMP = { fire: ['Fire pit', [{ stone: 20, wood: 15 }, { stone: 60, iron: 6 }]], rack: ['Weight rack', [{ wood: 20, stone: 10 }, { wood: 45, iron: 6 }, { wood: 80, iron: 16 }]], banner: ['Banners', [{ wood: 15, hide: 8 }, { wood: 40, hide: 20 }]], boat: ['Longship', [{ wood: 220, hide: 30, iron: 20 }]], statue: ['Statue of you', [{ stone: 320, iron: 30 }]] };
+export const CAMP = { fire: ['Fire pit', [{ stone: 20, wood: 15 }, { stone: 90, iron: 6 }, { stone: 320, iron: 40 }], 'Burns longer, and jobs run longer.'], rack: ['Weight rack', [{ wood: 30, stone: 10 }, { wood: 120, iron: 10 }, { wood: 380, iron: 45 }], 'For the work you do together.'], banner: ['Banners', [{ wood: 25, hide: 8 }, { wood: 130, hide: 30 }], 'Your colours, where they can be seen.'], boat: ['Longship', [{ wood: 1100, hide: 90, iron: 70 }], 'It rides at the far end of the dock.'], statue: ['Statue of you', [{ stone: 1600, iron: 90 }], 'As you are now. Mostly.'] };
 
 // Ten mountains around Banff, one road. Five bosses, with a smaller one (mini) guarding the way to each.
 // The first four bosses are the settlers who burned your home. The fifth is the one who sent them.
@@ -100,7 +101,7 @@ export const fresh = now => ({
   v: 3, made: false, born: now, name: '', frame: 0, grow: true, look: { skin: 1, hair: 4, hairColor: 2, beard: 2, face: 0, paint: 0, paintC: 1 },
   worn: { weapon: 'club', top: 'tank', legs: 'trews', boots: 'shoes' }, dye: { top: 7, legs: 5, cloak: 0 }, items: ['club', 'tank', 'trews', 'shoes'], xp: 0, mus: zero(STATS), perks: [], camp: zero(CAMP),
   kinds: [], weights: { lb: { dumbbell: [], kettlebell: [] }, kg: { dumbbell: [], kettlebell: [] } }, unit: 'lb', pair: false, swings: false, pick: {}, reps: {}, ban: [], easy: {}, hist: {},
-  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, job: null, craft: { drill: 0, work: 0, hunt: 0, quarry: 0, search: 0 }, keeps: [], road: 2, bag: { wood: 0, stone: 0, food: 0, hide: 0, iron: 0 }, tools: { axe: 1, spear: 1, pick: 1 }, traps: [], trips: { day: -1, n: 0 }, shamed: false, felled: 0, base: [], fuel: 0, fed: 0, salvaged: false, oath: 0, kept: 0, done: 0, eased: -1, restedOn: -1, skirm: -1, fresh: 0, steps: [], stars: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
+  wolf: 'Ash', story: 0, fell: [], tries: {}, realm: 0, slain: 0, wounds: {}, ready: null, bosses: 0, luck: 0, spin: 0, goal: 3, days: [], trained: {}, quests: { day: -1, ids: [], at: {}, paid: [] }, week: { id: -1, paid: false }, bought: [], notes: '', set: { sound: true, music: true, voice: true, buzz: true, pace: 1, rest: 35 }, job: null, craft: { drill: 0, work: 0, hunt: 0, quarry: 0, search: 0 }, keeps: [], road: 2, bag: { wood: 0, stone: 0, food: 0, hide: 0, iron: 0 }, tools: { axe: 1, spear: 1, pick: 1 }, traps: [], trips: { day: -1, n: 0 }, shamed: false, felled: 0, house: 0, yard: noYard(), carved: 0, fuel: 0, fed: 0, salvaged: false, oath: 0, kept: 0, done: 0, eased: -1, restedOn: -1, skirm: -1, fresh: 0, steps: [], stars: [], walk: null, hurt: { day: -1, ids: [] }, seen: null, owed: 0,
 });
 
 // Only known, sensible values get through, so a damaged or hand-edited save can never break the page.
@@ -116,7 +117,7 @@ export function clean(raw, now) {
   s.ban = list(raw.ban, k => has(MOVES, k)); const old = raw.story === undefined; const road = raw.road === 2, beaten = old || road ? [] : [...['hask', 'orm', 'sigrun', 'vane', 'keeper', 'mireking', 'hrimgar', 'surtr'].slice(0, int(raw.realm, 0, 8, 0)), ...(Array.isArray(raw.fell) ? raw.fell : [])]; s.realm = road ? int(raw.realm, 0, 9999, 0) : 0; s.slain = road ? int(raw.slain, 0, 9999, 0) : 0;   // saves from before the settlers start that road at its beginning, as strong as they are
   for (const k of Object.keys(FOE)) if (raw.wounds?.[k] > 0) s.wounds[k] = num(raw.wounds[k], 0, 999, 0); s.fell = list(road ? raw.fell : beaten, k => LOOP(s.realm).some(r => r.boss === k)); advance(s);
   if (!road) { s.story = 0; if (raw.camp?.house) { s.bag.wood = 60 * int(raw.camp.house, 0, 2, 0); s.bag.stone = 60 * int(raw.camp.house, 0, 2, 0); } }   // the old house burned down in the new story, so its price comes back
-  else { for (const k of Object.keys(s.bag)) s.bag[k] = int(raw.bag?.[k], 0, 99999, 0); s.base = cleanBase(raw.base); s.fuel = num(raw.fuel, 0, now + 48 * HR, 0); s.fed = num(raw.fed, 0, now + 48 * HR, 0); s.salvaged = !!raw.salvaged; s.oath = num(raw.oath, 0, now, 0); s.kept = int(raw.kept, 0, 9999, 0); s.done = num(raw.done, 0, now, 0); s.eased = int(raw.eased, -1, 1e6, -1); s.restedOn = int(raw.restedOn, -1, 1e6, -1); s.skirm = int(raw.skirm, -1, 1e6, -1); s.fresh = num(raw.fresh, 0, .5, 0); s.steps = list(raw.steps, k => has(STEPS, k)); s.stars = list(raw.stars, k => has(FOE, k)); } s.ready = readyOk(raw.ready); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
+  else { for (const k of Object.keys(s.bag)) s.bag[k] = int(raw.bag?.[k], 0, 99999, 0); if (raw.house === undefined) { const o = fromPieces(raw.base); s.house = o.house; stash(s, o.back); } else { s.house = int(raw.house, 0, HOUSE.length - 1, 0); s.carved = int(raw.carved, 0, 9999, 0); for (const k of Object.keys(YARD)) s.yard[k] = int(raw.yard?.[k], 0, YARD[k].cost.length, 0); } s.fuel = num(raw.fuel, 0, now + 48 * HR, 0); s.fed = num(raw.fed, 0, now + 48 * HR, 0); s.salvaged = !!raw.salvaged; s.oath = num(raw.oath, 0, now, 0); s.kept = int(raw.kept, 0, 9999, 0); s.done = num(raw.done, 0, now, 0); s.eased = int(raw.eased, -1, 1e6, -1); s.restedOn = int(raw.restedOn, -1, 1e6, -1); s.skirm = int(raw.skirm, -1, 1e6, -1); s.fresh = num(raw.fresh, 0, .5, 0); s.steps = list(raw.steps, k => has(STEPS, k)); s.stars = list(raw.stars, k => has(FOE, k)); } s.ready = readyOk(raw.ready); s.bosses = int(raw.bosses, 0, 9999, 0); s.luck = int(raw.luck, 0, 99, 0); s.spin = int(raw.spin, 0, 1e6, 0); s.goal = int(raw.goal, 2, 5, 3);
   s.days = (Array.isArray(raw.days) ? raw.days : []).filter(d => Number.isInteger(d?.d)).slice(-400).map(d => ({ d: d.d, sets: Object.fromEntries(Object.keys(PATS).map(k => [k, int(d.sets?.[k], 0, 99, 0)])), rest: !!d.rest, min: num(d.min, 0, 999, 0), walk: num(d.walk, 0, 999, 0), xp: num(d.xp, 0, 1e6, 0), feel: ['Fun', 'Fine', 'A chore'].includes(d.feel) ? d.feel : '', opens: int(d.opens, 0, 999, 0), hurt: int(d.hurt, 0, 99, 0) }));
   for (const k of Object.keys(GROUPS)) if (Number.isFinite(raw.trained?.[k])) s.trained[k] = raw.trained[k];
   const q = raw.quests; if (q && Number.isInteger(q.day)) { s.quests = { day: q.day, ids: list(q.ids, k => has(QUESTS, k), 3), at: {}, paid: list(q.paid, k => has(QUESTS, k)) }; for (const k of s.quests.ids) s.quests.at[k] = num(q.at?.[k], 0, 999, 0); }
@@ -137,7 +138,7 @@ function fromOld(o, now) {
 // ---------- Reading the state ----------
 export const level = s => heroLevel(s.xp).l;
 export const gearPower = s => Object.values(s.worn).reduce((n, k) => n + itemPower(ITEMS[k].r), 0);
-export const power = s => Math.round(level(s) * 8 + Object.keys(GROUPS).reduce((n, k) => n + (muscle(s.mus[k]).l - 1) * 2, 0) + (muscle(s.mus.stamina).l - 1) * 2 + gearPower(s));
+export const power = s => Math.round(s.house + level(s) * 8 + Object.keys(GROUPS).reduce((n, k) => n + (muscle(s.mus[k]).l - 1) * 2, 0) + (muscle(s.mus.stamina).l - 1) * 2 + gearPower(s));
 export const points = s => level(s) - 1 - s.perks.length;
 export const perk = (s, k) => s.perks.includes(k);
 export const sizes = s => Object.fromEntries(Object.keys(GROUPS).map(k => [k, s.grow ? size(s.mus[k]) : .3]));
@@ -297,7 +298,7 @@ export const craft = (s, id) => { let h = s.craft[id], l = 1; while (l < 10 && h
 export const shiftHours = s => 8 + s.camp.fire * 2;
 // Moving: 0 to 3, one for each of the last 3 days (today included) with real movement or a proper rest day in it.
 export const heat = (s, d) => s.days.filter(e => e.d > d - 3 && e.d <= d && (active(e) || e.rest)).length;
-export const jobRate = (s, id, now) => ({ drill: 1.6, work: 4, hunt: 2, quarry: 2.5, search: .8 })[id] * (1 + (craft(s, id).l - 1) * .06) * (1 + ((s.tools[{ work: 'axe', hunt: 'spear', quarry: 'pick' }[id]] || 1) - 1) * .12) * (1 + warmth(s, now).total / 100);   // an hour's worth
+export const jobRate = (s, id, now) => ({ drill: 1.6, work: 4, hunt: 2, quarry: 2.5, search: .8 })[id] * (1 + (craft(s, id).l - 1) * .06) * (1 + ((s.tools[{ work: 'axe', hunt: 'spear', quarry: 'pick' }[id]] || 1) - 1) * .12) * (1 + helps(s, id)) * (id === 'drill' ? 1 : hands(s)) * (1 + warmth(s, now).total / 100);   // an hour's worth
 export function jobNow(s, now) {
   if (!s.job) return null; const j = s.job, cap = shiftHours(s), h = Math.min(cap, Math.max(0, (now - j.from) / HR) + j.boost), full = h >= cap - 1e-6, fullAt = Math.max(j.from + (cap - j.boost) * HR, j.at), ravens = fullAt + RAVENS * HR, over = Math.max(0, (now - ravens) / HR), keep = Math.max(.5, 1 - over / 48), rate = jobRate(s, j.id, now);
   return { id: j.id, h, cap, f: h / cap, full, left: Math.max(0, cap - h), ravens: full ? Math.max(0, (ravens - now) / HR) : null, lost: 1 - keep, amount: h * rate * keep, whole: h * rate, rate };
@@ -330,7 +331,7 @@ export function resting(s, now) {   // null when it's fine to train, or why not 
   const bad = t => trainedOn(s, dayOf(t)) || restDay(s, dayOf(t)) || t - s.done < GAP * HR; let t = now; while (bad(t) && t < now + 96 * HR) t += .25 * HR; return { why, at: t, hours: (t - now) / HR, days: dayOf(t) - d };
 }
 // Resting is something you do, once a day. It feeds the next workout, more so in a comfortable home.
-export const restBonus = s => Math.min(.3, .1 + comfort(s.base) * .02);
+export const restBonus = s => Math.min(.3, .1 + comfort(s) * .005);
 export function takeRest(s, now) { const d = dayOf(now); if (s.restedOn === d || !resting(s, now)) return null; s.restedOn = d; const e = today(s, d); if (!trainedOn(s, d)) e.rest = true; s.fresh = restBonus(s); const got = { wood: 6, food: 2 }; stash(s, got); return { bonus: s.fresh, got }; }
 
 // ---------- The promise ----------
@@ -340,25 +341,35 @@ export const NOTCH = 5; export function keepOath(s) { s.kept++; const gift = s.k
 // ---------- Supplies, warmth and food ----------
 export const stash = (s, o) => { for (const [k, n] of Object.entries(o)) s.bag[k] = (s.bag[k] || 0) + n; };
 export const canPay = (s, cost) => Object.entries(cost).every(([k, n]) => s.bag[k] >= n), pay = (s, cost) => { if (!canPay(s, cost)) return false; for (const [k, n] of Object.entries(cost)) s.bag[k] -= n; return true; };
-export const LOG = 3, STEW = 5;   // hours a log burns, food in a stew
+export const LOG = 3, STEW = 5;   // hours a log burns, food in a stew before there's a BBQ pit
 export const fuelMax = s => 12 + s.camp.fire * 6;
 export const lit = (s, now) => s.fuel > now, fuelLeft = (s, now) => Math.max(0, (s.fuel - now) / HR);
 export function stoke(s, now, n = 1) { const room = Math.ceil((fuelMax(s) - fuelLeft(s, now)) / LOG - .05), k = Math.min(n, room, s.bag.wood); if (k < 1) return 0; s.bag.wood -= k; s.fuel = Math.min(now + fuelMax(s) * HR, Math.max(now, s.fuel) + k * LOG * HR); quest(s, 'fire', 1, dayOf(now)); return k; }
-export const warmth = (s, now) => { const fire = lit(s, now) ? 40 : 0, walls = shelter(s.base), move = Math.round(heat(s, dayOf(now)) * 25 / 3), total = fire + walls + move; return { fire, walls, move, total, word: total >= 80 ? 'Snug' : total >= 55 ? 'Warm' : total >= 30 ? 'Chilly' : 'Freezing' }; };
-export function eat(s, now) { if (s.fed > now || s.bag.food < STEW) return false; s.bag.food -= STEW; s.fed = now + 24 * HR; return true; }
+export const warmth = (s, now) => { const fire = lit(s, now) ? 40 : 0, walls = HOUSE[s.house][3], move = Math.round(heat(s, dayOf(now)) * 25 / 3), total = fire + walls + move; return { fire, walls, move, total, word: total >= 80 ? 'Snug' : total >= 55 ? 'Warm' : total >= 30 ? 'Chilly' : 'Freezing' }; };
+export function eat(s, now) { if (s.fed > now || s.bag.food < stewCost(s)) return false; s.bag.food -= stewCost(s); s.fed = now + 24 * HR; return true; }
 
-// ---------- Building ----------
+// ---------- Home ----------
 export const beatenCount = s => Math.floor(s.realm / N) * N + s.fell.length;   // fell holds everyone beaten this time round
-export const pieceOpen = (s, id) => beatenCount(s) >= PIECES[id].after;
-export const newPieces = n => Object.keys(PIECES).filter(k => PIECES[k].after === n);
+export const comfortOf = comfort, STAGES = HOUSE.length - 1;
+// A better home rubs off on you, a little. The body itself only comes from moving.
+const settle = s => gain(s, Object.fromEntries(Object.keys(GROUPS).map(k => [k, .6])));
+export function raiseHouse(s) { const n = nextHouse(s); if (!n || !pay(s, n[2])) return null; s.house++; return { name: n[0], ...settle(s) }; }
+export function buildYard(s, id) { if (!yardOpen(id, beatenCount(s))) return null; const c = yardCost(s, id); if (!c || !pay(s, c)) return null; s.yard[id]++; return { name: YARD[id].name, ...settle(s) }; }
+export function carve(s) { if (nextHouse(s) || !pay(s, carveCost(s.carved))) return null; s.carved++; return settle(s); }
+// Everything you could pay for this minute. This is what the red dots are.
+export const canUpgrade = s => ({ house: !!nextHouse(s) && canPay(s, nextHouse(s)[2]), carve: !nextHouse(s) && canPay(s, carveCost(s.carved)), yard: Object.keys(YARD).filter(k => yardOpen(k, beatenCount(s)) && yardCost(s, k) && canPay(s, yardCost(s, k))), camp: Object.keys(CAMP).filter(k => { const c = CAMP[k][1][s.camp[k]]; return c && canPay(s, c); }), tools: Object.keys(TOOLS).filter(k => upgrade(s, k) && canPay(s, upgrade(s, k)[1])) });
+export const homeDot = s => { const c = canUpgrade(s); return c.house || c.carve || c.yard.length > 0 || c.camp.length > 0; };
+// Stronger hands bring more home: 4% a level, for jobs and for trips. Prices climb faster than that, so there's always something ahead.
+export const hands = s => 1 + (level(s) - 1) * .04;
+export const stewCost = s => STEW - s.yard.smoker;
 
 // ---------- The first days ----------
 // Small wins, close together, before anything is asked of you for long.
 export const STEPS = {
-  salvage: ['Search the ashes', 'Some of it didn’t burn.', { wood: 24, stone: 8 }], fire: ['Light the fire', 'Two logs will do.', { wood: 6 }], face: ['Go after the Trapper', 'He sold them the map to your door.', { food: 4 }], train: ['Do your first workout', 'Five minutes. It’s already picked.', { wood: 14 }], win: ['Win a fight', 'He’s smaller than he looks.', { wood: 10, food: 5 }],
-  shelter: ['Put a roof up', 'Four walls and something over your head.', { wood: 12, hide: 4 }], tree: ['Fell a tree', 'Your axe, your trees. The woods are behind the camp.', { stone: 6, iron: 2 }], job: ['Send your Viking out', 'They work while you live your life.', { food: 4 }], bed: ['Build a bed', 'Better sleep, stronger tomorrow.', { stone: 12 }], peak: ['Take Tunnel Mountain', 'The first of ten.', { wood: 20, stone: 10 }],
+  salvage: ['Search the ashes', 'Some of it didn’t burn.', { wood: 24, stone: 8 }], fire: ['Light the fire', 'Two logs will do.', { wood: 6 }], shelter: ['Put up a lean-to', 'Branches against a pole. It’s a start.', { wood: 6, hide: 4 }], face: ['Go after the Trapper', 'He sold them the map to your door.', { food: 4 }], train: ['Do your first workout', 'Five minutes. It’s already picked.', { wood: 14 }], win: ['Win a fight', 'He’s smaller than he looks.', { wood: 10, food: 5 }],
+  tree: ['Fell a tree', 'Your axe, your trees. The woods are behind the camp.', { stone: 6, iron: 2 }], job: ['Send your Viking out', 'They work while you live your life.', { food: 4 }], hides: ['Improve your shelter', 'Hides over the branches, somewhere dry to lie down.', { stone: 12 }], peak: ['Take Tunnel Mountain', 'The first of ten.', { wood: 20, stone: 10 }],
 };
-const stepDone = (s, k, now) => ({ salvage: s.salvaged, fire: lit(s, now) || s.steps.includes('train'), face: !unmet(s), train: s.days.some(e => Object.values(e.sets).some(Boolean)), win: s.slain > 0 || beatenCount(s) > 0, shelter: shelter(s.base) >= 10, tree: !!s.felled, job: !!s.job || Object.values(s.craft).some(Boolean), bed: s.base.some(b => b.p === 'bed'), peak: beatenCount(s) > 0 })[k];
+const stepDone = (s, k, now) => ({ salvage: s.salvaged, fire: lit(s, now) || s.steps.includes('train'), face: !unmet(s), train: s.days.some(e => Object.values(e.sets).some(Boolean)), win: s.slain > 0 || beatenCount(s) > 0, shelter: s.house > 0, tree: !!s.felled, job: !!s.job || Object.values(s.craft).some(Boolean), hides: s.house > 1, peak: beatenCount(s) > 0 })[k];
 // They've never been face to face: no scene, no win. Whoever fights the Trapper first gets thrown.
 export const unmet = s => !s.shamed && !s.slain && !beatenCount(s), hasTrained = s => s.days.some(e => Object.values(e.sets).some(Boolean));
 export const stepNow = s => Object.keys(STEPS).find(k => !s.steps.includes(k)) || null;
@@ -372,9 +383,9 @@ export function trial(s, D) { const good = D.hp <= 0 && D.me >= D.meMax * .66, f
 // ---------- The woods ----------
 // What you gather yourself. There's daylight for a couple of trips a day. Moving in real life earns more.
 export const TOOLS = {
-  axe: [['Chipped hatchet'], ['Whetted axe', { wood: 20, stone: 14 }], ['Iron felling axe', { wood: 45, stone: 25, iron: 6 }], ['Bearded axe', { wood: 90, hide: 12, iron: 15 }], ['Long-hafted axe', { wood: 160, hide: 20, iron: 30 }]],
-  spear: [['Sharpened stick'], ['Flint spear', { wood: 14, stone: 10 }], ['Iron spear', { wood: 30, hide: 8, iron: 8 }], ['Boar spear', { wood: 60, hide: 16, iron: 20 }]],
-  pick: [['Antler pick'], ['Stone hammer', { wood: 16, stone: 18 }], ['Iron pick', { wood: 34, stone: 20, iron: 10 }], ['Steel pick', { wood: 70, hide: 14, iron: 24 }]],
+  axe: [['Chipped hatchet'], ['Whetted axe', { wood: 20, stone: 14 }], ['Iron felling axe', { wood: 45, stone: 25, iron: 6 }], ['Bearded axe', { wood: 150, hide: 16, iron: 24 }], ['Long-hafted axe', { wood: 420, hide: 45, iron: 70 }]],
+  spear: [['Sharpened stick'], ['Flint spear', { wood: 14, stone: 10 }], ['Iron spear', { wood: 30, hide: 8, iron: 8 }], ['Boar spear', { wood: 240, hide: 36, iron: 48 }]],
+  pick: [['Antler pick'], ['Stone hammer', { wood: 16, stone: 18 }], ['Iron pick', { wood: 34, stone: 20, iron: 10 }], ['Steel pick', { wood: 260, hide: 30, iron: 60 }]],
 };
 export const TOOL = { axe: 'Axe', spear: 'Spear', pick: 'Pick' };
 // name, wood, swings with clean cuts, trunk thickness, height. One for each axe.
@@ -388,7 +399,7 @@ export const tripsLeft = (s, d) => Math.max(0, tripsMax(s, d) - (s.trips.day ===
 const spend = (s, d) => { if (!tripsLeft(s, d)) return false; if (s.trips.day !== d) s.trips = { day: d, n: 0 }; s.trips.n++; return true; };
 // kind: wood, hunt or rock. how: 0 to 1, how well it went. You never come home with nothing.
 export function trip(s, kind, how, d) {
-  if (!spend(s, d)) return null; const k = .45 + .55 * Math.max(0, Math.min(1, how)), n = x => Math.max(1, Math.round(x * k)); let got;
+  if (!spend(s, d)) return null; const k = .45 + .55 * Math.max(0, Math.min(1, how)), n = x => Math.max(1, Math.round(x * k * hands(s))); let got;
   if (kind === 'wood') { got = { wood: n(TREES[s.tools.axe - 1][1]) }; s.felled++; } else if (kind === 'hunt') { const g = GAME[s.tools.spear - 1]; got = how > 0 ? { food: n(g[1]), hide: n(g[2]) } : { food: 2 }; } else { const q = ROCKS[s.tools.pick - 1]; got = { stone: n(q[1]), iron: n(q[2]) }; }
   stash(s, got); quest(s, 'woods', 1, d); return got;
 }

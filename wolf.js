@@ -62,6 +62,7 @@ export const POSE = {
   run: t => { const s = t * 15, f = (o, z, r) => { const a = s + o; return [Math.max(0, Math.cos(a)) * .2 + .05 * Math.max(0, Math.sin(s + 1)), z + Math.sin(a) * r, -Math.sin(a) * 34]; }; return { ...stand, y: .66 + .06 * Math.sin(s + 1), pitch: 9 * Math.sin(s - .4), chest: -8 * Math.sin(s + .5), neck: 22 - 8 * Math.sin(s), head: -12 + 4 * Math.sin(s), fl: f(0, .34, .36), fr: f(.55, .34, .36), hl: f(3.5, -.3, .36), hr: f(4, -.3, .36), tail: 36 + 8 * Math.sin(s), tip: 14 }; },
   bow: t => { const h = Math.max(0, Math.sin(t * 5)) * .02; return { ...stand, y: .68 + h, z: -.3, pitch: 25, chest: 7, neck: -28, head: 2 + 3 * Math.sin(t * 5), turn: 9 * Math.sin(t * 1.3), fl: [0, .6, -52], fr: [0, .55, -52], hl: [0, -.4, 0], hr: [0, -.32, 0], tail: 46, tip: 20, wag: 38 * Math.sin(t * 15) }; },
   sleep: t => ({ ...POSE.rest(0), neck: 62 + 1.2 * Math.sin(t * .9), head: -34, turn: 10, wag: 26, tail: 30 }),
+  stir: t => ({ ...POSE.rest(0), neck: 30 + 3 * Math.sin(t * 1.1), head: 2 + 3 * Math.sin(t * .8), turn: -30 + 4 * Math.sin(t * .7), tail: 30, tip: 26 }),   // awake, but only just
   up: t => ({ ...POSE.sit(t), neck: 22, head: 18 + 2 * Math.sin(t), turn: 0, wag: 30 * Math.sin(t * 11), tail: -30 }),
   lean: t => ({ ...POSE.sit(t), chest: -4, neck: 46, head: 40, turn: 4 * Math.sin(t * 3), wag: 18 * Math.sin(t * 9) }),
   happy: t => ({ ...stand, neck: -4, head: -4 + 2 * Math.sin(t * 6), turn: 10 * Math.sin(t * .8), tail: 40, tip: 14, wag: 40 * Math.sin(t * 13) }),

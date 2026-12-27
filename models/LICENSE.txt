@@ -1,2 +1,4 @@
 The body, skin, eye and hair files in this folder are built from MakeHuman assets (www.makehumancommunity.org), released under CC0 1.0 Universal (public domain).
 https://creativecommons.org/publicdomain/zero/1.0/
+
+The walk, run and get-up movements in ../recorded.js come from Universal Animation Library 1 and 2 by Quaternius (quaternius.itch.io), released under CC0 1.0 Universal (public domain).

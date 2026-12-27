@@ -1,7 +1,11 @@
 // Every sound is made here, live: war drums that follow your reps, hits, chimes and a voice that counts.
 let ctx = null, out, music, noiseBuf; const on = { sound: true, music: true, voice: true, buzz: true };
 export const audio = on; Object.defineProperty(on, 'ready', { get: () => ctx?.state === 'running' });
+// Closing the app, locking the phone or switching away stops every sound at once. Phones let a page play on in the background unless it's told not to.
+const away = () => typeof document !== 'undefined' && document.hidden, still = () => { try { speechSynthesis.cancel(); } catch { /* no voice */ } if (ctx && ctx.state !== 'closed') ctx.suspend().catch(() => {}); try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch { /* older phones */ } };
+if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => away() ? still() : ctx && wake()); addEventListener('pagehide', still); addEventListener('freeze', still); addEventListener('pageshow', () => { if (ctx && !away()) wake(); }); }
 export function wake() {
+  if (away()) return;
   // iPhones mute web sound when the side switch is on silent, unless the page says it's for playback, like a music app does.
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older phones */ }
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const c = ctx.createDynamicsCompressor(); c.connect(ctx.destination); out = ctx.createGain(); out.gain.value = 1; out.connect(c); music = ctx.createGain(); music.gain.value = .5; music.connect(c); noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -28,7 +32,7 @@ export const sfx = new Proxy({
   bark: () => { for (const w of [0, .24]) { tone(330, .13, .2, 'sawtooth', 170, w); tone(480, .1, .1, 'square', 230, w); hiss(.1, .16, 900, 1.4, w); } }, yip: () => { tone(760, .12, .1, 'triangle', 1050); tone(900, .1, .08, 'triangle', 620, .1); },
   level: () => [0, 3, 5, 7, 10].forEach((n, i) => { tone(note(n), .7, .16, 'triangle', undefined, i * .09); tone(note(n) / 2, .7, .1, 'sine', undefined, i * .09); }),
   chest: () => { hiss(.4, .16, 700, 2); [0, 4, 7, 9, 12].forEach((n, i) => tone(note(n), .9, .11, 'sine', undefined, .3 + i * .07)); }, coin: () => { hiss(.05, .5, 900, 1.4); tone(196, .16, .3, 'triangle', 150); tone(392, .22, .16, 'triangle', undefined, .06); }, equip: () => { hiss(.1, .5, 3000, 2); tone(240, .15, .4, 'triangle', 180); }, step: () => { hiss(.07, .4, 380, .8); tone(85, .07, .3, 'sine', 55); },
-}, { get: (o, k) => k === 'count' ? played : (...a) => { played++; if (!on.sound || !ctx) return; if (ctx.state === 'running') o[k]?.(...a); else ctx.resume().then(() => o[k]?.(...a)).catch(() => {}); } });   // the very first tap has to wait a moment for the phone to switch sound on
+}, { get: (o, k) => k === 'count' ? played : (...a) => { played++; if (!on.sound || !ctx || away()) return; if (ctx.state === 'running') o[k]?.(...a); else ctx.resume().then(() => o[k]?.(...a)).catch(() => {}); } });   // the very first tap has to wait a moment for the phone to switch sound on
 const drum = (f, v, w = 0) => { tone(f, .34, v, 'sine', f * .42, w, music); hiss(.05, v * .3, 1100, 1, w, 'bandpass', music); };
 // One bar of drums. heat 0..1 adds more hits as a set goes on.
 export function beat(heat = 0, len = 2.4) { if (!on.music) return; const s = len / 8; drum(82, .55); drum(82, .35, s * 3); drum(110, .4, s * 4); if (heat > .25) { drum(140, .22, s * 6); drum(140, .18, s * 7); } if (heat > .6) { drum(170, .16, s * 2); drum(170, .16, s * 5); tone(55, len * .9, .1, 'sawtooth', 55, 0, music); } }

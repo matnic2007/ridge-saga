@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---------- Poses as plain numbers ----------
-const SPEC = [['hip', 3], ['pitch', 1, 60], ['roll', 1, 60], ['twist', 1, 60], ['bend', 1, 60], ['nod', 1, 60], ['turn', 1, 60], ['hl', 3], ['hr', 3], ['fl', 3], ['fr', 3], ['el', 3, 4], ['er', 3, 4], ['kl', 3, 4], ['kr', 3, 4], ['fpl', 1, 60], ['fpr', 1, 60], ['wd', 3, 3], ['ww', 1, 3], ['two', 1, 3], ['slide', 1, 3], ['shrug', 1, 20], ['tilt', 1, 60], ['lie', 1, 6]];
+const SPEC = [['hip', 3], ['pitch', 1, 60], ['roll', 1, 60], ['twist', 1, 60], ['bend', 1, 60], ['nod', 1, 60], ['turn', 1, 60], ['hl', 3], ['hr', 3], ['fl', 3], ['fr', 3], ['el', 3, 4], ['er', 3, 4], ['kl', 3, 4], ['kr', 3, 4], ['fpl', 1, 60], ['fpr', 1, 60], ['wd', 3, 3], ['ww', 1, 3], ['two', 1, 3], ['slide', 1, 3], ['shrug', 1, 20], ['tilt', 1, 60], ['lie', 1, 6], ['edge', 1, 4]];
 export const AT = {}; let N = 0; const UNIT = []; for (const [k, n, u] of SPEC) { AT[k] = N; for (let i = 0; i < n; i++) UNIT.push(1 / (u || 1)); N += n; }
 export { N };
 export const flat = (p, o = new Float64Array(N)) => { for (const [k, n] of SPEC) { const v = p[k], a = AT[k]; if (n === 1) o[a] = +v || 0; else for (let i = 0; i < n; i++) o[a + i] = v ? v[i] : 0; } return o; };
